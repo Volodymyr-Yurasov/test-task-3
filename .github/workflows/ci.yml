@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same containers as local development: postgres:16, migrations, the API image.
+      - name: Configure (local-dev placeholders, no secrets)
+        run: cp .env.example .env
+
+      - name: Build
+        run: docker compose build
+
+      - name: Lint
+        # The repo is bind-mounted and owned by the runner user, not the container user (uid
+        # 1000): no cache or bytecode is written into it.
+        run: docker compose run --rm -T --no-deps api sh -c "ruff check --no-cache . && ruff format --no-cache --check ."
+
+      - name: Migrations match the models
+        run: docker compose run --rm -T api alembic check
+
+      - name: Tests
+        run: docker compose run --rm -T api pytest -q -p no:cacheprovider
+
+      - name: Seed smoke run (small, verified)
+        run: >
+          docker compose run --rm -T api python -m scripts.seed
+          --orders 200 --audit-rows 5000
+          --tokens-file /tmp/seed/tokens.json --manifest-file /tmp/seed/manifest.json
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Clean up
+        if: always()
+        run: docker compose down -v

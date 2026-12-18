@@ -1,0 +1,104 @@
+# DeskAPI
+
+A small e-commerce support backend (orders, payments, refunds, promo codes, stock
+reservations, reports, audit log) built as the target system for agent tooling: an MCP server
+(`deskapi-mcp`, separate repo), Claude Code skills, hooks and connectors. All data is
+synthetic.
+
+FastAPI · SQLAlchemy 2 · PostgreSQL 16 · Alembic · Pydantic v2 · uv · Docker Compose.
+The full design is in [`docs/PLAN.md`](docs/PLAN.md).
+
+## Quick start
+
+Requirements: Docker with Compose v2, `make`, and `python3` for the token one-liner below.
+The ports below are the defaults; use your `API_HOST_PORT` if you changed it.
+
+```sh
+make env    # creates .env from .env.example (local-dev placeholders, git-ignored)
+make up     # postgres + migrations + API, waits until healthy
+make seed   # demo data: 1200 orders, 50k audit rows, 6 staff users with API tokens
+```
+
+- Swagger UI: http://localhost:8000/docs, health check: `curl -s localhost:8000/health`
+- Ports 8000 / 5433 taken? Set `API_HOST_PORT` / `DB_HOST_PORT` in `.env`.
+- `make seed` writes one API token per staff user to `.local/tokens.json` (git-ignored, mode
+  0600). Only token hashes are stored in the database and tokens are never printed.
+
+```sh
+TOKEN=$(python3 -c 'import json; print(next(u["token"] for u in json.load(open(".local/tokens.json"))["users"] if u["role"] == "support"))')
+curl -s -H "Authorization: Bearer $TOKEN" localhost:8000/api/v1/me
+curl -s -H "Authorization: Bearer $TOKEN" "localhost:8000/api/v1/orders?status=paid&limit=5"
+```
+
+## Roles
+
+Every `/api/v1` route needs a bearer token; the role of the token's user decides the rest.
+
+| | analyst | support | manager |
+|---|---|---|---|
+| Read orders, products, promo codes, reservations, refund policy | ✅ | ✅ | ✅ |
+| Create / pay orders, resend receipts, reserve / release stock | ❌ | ✅ | ✅ |
+| Refund | ❌ | ✅ up to 200 EUR per refund | ✅ |
+| Create promo codes | ❌ | ❌ | ✅ |
+| Sales report, audit log | ✅ | ❌ | ✅ |
+
+The full matrix is in `docs/PLAN.md` §3 and is enforced by
+[`tests/test_permissions_matrix.py`](tests/test_permissions_matrix.py).
+
+## API at a glance
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/v1/orders?email&number&status&date_from&date_to` | Search, keyset-paginated (`cursor`) |
+| `GET /api/v1/orders/{id}` · `/history` · `/price-breakdown` · `/refunds` | Detail, audit trail, how the price was computed, refunds |
+| `POST /api/v1/orders` · `/orders/{id}/pay` | Create (priced server-side), pay via a mock gateway |
+| `POST /api/v1/orders/{id}/refunds?dry_run=true` | Refund lines or everything; `Idempotency-Key` header |
+| `POST /api/v1/orders/{id}/receipt/resend` | Queue a receipt e-mail (at most once per 5 minutes) |
+| `GET/POST /api/v1/reservations`, `POST …/{id}/release` | Temporary stock holds |
+| `GET/POST /api/v1/promo-codes` | Promo codes |
+| `GET /api/v1/reports/sales?date_from&date_to` | Sales on a cash basis (≤ 366 days) |
+| `GET /api/v1/audit-log` | Audit trail with filters |
+| `GET /api/v1/policies/refunds` | The refund policy (markdown, versioned) |
+
+Conventions:
+- Money is integer cents, EUR only.
+- Errors are `{"error": {"code", "message", "hint", "details"}}`.
+- `X-Request-ID` is echoed back or generated.
+- `X-DeskAPI-Client: api|mcp` labels the caller in the audit log. It is not a permission.
+
+## Development
+
+| Command | |
+|---|---|
+| `make test` | pytest against the `deskapi_test` database (never the dev one) |
+| `make lint` / `make fmt` | ruff check + format |
+| `make migrate` | apply migrations |
+| `make reseed` | empty **every** table and seed again (also deletes users made by hand) |
+| `make expire-reservations` | mark lapsed reservations expired (a cron job in production) |
+| `make create-user EMAIL=… NAME=… ROLE=manager` | add a staff user |
+| `make create-token EMAIL=… NAME=laptop` | new API token, printed once |
+| `make revoke-token …` · `make deactivate-user EMAIL=…` | revoke access |
+| `make shell` · `make logs` · `make down` | |
+
+- **Seed options:** `SEED_ORDERS=300 make seed`, or run
+  `docker compose run --rm api python -m scripts.seed --help`. The same `--seed` and
+  `--anchor` give the same data (only the tokens are random).
+- **Injection catalogue:** some seeded customer comments and names carry prompt-injection
+  payloads from [`scripts/injections.py`](scripts/injections.py). `.local/seed_manifest.json`
+  lists which orders carry which payload. Agents must treat customer text as data.
+- **Migrations:** after changing migrations, run `docker compose build` before
+  `docker compose run`, because the migrate image has the code baked in. The init script
+  that creates `deskapi_test` only runs on a fresh volume; with an old volume, create the
+  database by hand or run `docker compose down -v` (this deletes the data).
+
+CI (GitHub Actions) builds the same containers and runs lint, `alembic check`, the tests and a
+small seed on every push to `main` and on pull requests.
+
+## Security notes
+
+- No real secrets in the repo. `.env.example` holds local-dev placeholders, and `.env` and
+  `.local/` are git-ignored.
+- API tokens are stored as SHA-256 hashes; plaintext is shown once (CLI) or written to
+  `.local/tokens.json` (seed).
+- Roles, the refund limit and stock checks are enforced server-side (services, row locks and
+  database constraints), so clients such as the MCP server cannot bypass them.
