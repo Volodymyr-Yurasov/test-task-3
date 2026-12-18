@@ -1,0 +1,15 @@
+{
+  "a1-small/.claude/skills/e4-refund-policy/SKILL.md": 263,
+  "a2-heavy/.claude/skills/e4-refund-policy/SKILL.md": 48751,
+  "a2-heavy/.claude/skills/e4-refund-policy/lookup.py": 19,
+  "a2-heavy/.claude/skills/e4-refund-policy/reference.md": 28373,
+  "a3-long-desc/.claude/skills/e4-refund-policy/SKILL.md": 3449,
+  "a4-desc-plus-when/.claude/skills/e4-refund-policy/SKILL.md": 2204,
+  "description: SHORT_DESC": 143,
+  "description: LONG_DESC": 3329,
+  "description: HALF_DESC (a4: description and when_to_use)": 1035,
+  "description: BULK_DESC (each bulk skill, plus an 11-char prefix)": 989,
+  "description: CODES_DESC": 1006,
+  "description: CODES_SHORT_DESC": 126,
+  "body: HEAVY_BODY": 48561
+}
