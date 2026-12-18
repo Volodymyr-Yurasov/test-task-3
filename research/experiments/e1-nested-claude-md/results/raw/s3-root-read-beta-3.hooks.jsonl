@@ -1,0 +1,4 @@
+{"session_id":"539fced6-87ea-45a5-bded-ebdf6b48c390","transcript_path":"~/.claude/projects/-E1_TMP-root/539fced6-87ea-45a5-bded-ebdf6b48c390.jsonl","cwd":"$E1_TMP/root","scratchpad_dir":"$SCRATCH/-E1_TMP-root/539fced6-87ea-45a5-bded-ebdf6b48c390/scratchpad","hook_event_name":"InstructionsLoaded","file_path":"$E1_TMP/root/CLAUDE.md","memory_type":"Project","load_reason":"session_start"}
+
+{"session_id":"539fced6-87ea-45a5-bded-ebdf6b48c390","transcript_path":"~/.claude/projects/-E1_TMP-root/539fced6-87ea-45a5-bded-ebdf6b48c390.jsonl","cwd":"$E1_TMP/root","scratchpad_dir":"$SCRATCH/-E1_TMP-root/539fced6-87ea-45a5-bded-ebdf6b48c390/scratchpad","prompt_id":"9e495272-e9fc-4388-9340-f7f95cc8eb4b","effort":{"level":"medium"},"hook_event_name":"InstructionsLoaded","file_path":"$E1_TMP/root/beta/CLAUDE.md","memory_type":"Project","load_reason":"nested_traversal","trigger_file_path":"$E1_TMP/root/beta/b.txt"}
+

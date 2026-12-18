@@ -1,0 +1,7 @@
+root/CLAUDE.md
+root/alpha
+root/alpha/CLAUDE.md
+root/alpha/a.txt
+root/beta
+root/beta/CLAUDE.md
+root/beta/b.txt
