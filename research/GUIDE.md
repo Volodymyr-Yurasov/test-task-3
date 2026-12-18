@@ -18,7 +18,7 @@ Contents:
 4. [Ready-made MCP connectors](#4-ready-made-mcp-connectors) *(to come)*
 5. [Security of the agent environment](#5-security-of-the-agent-environment) *(to come)*
 6. [Claude Code vs other agents](#6-claude-code-vs-other-agents) *(to come)*
-7. [Experiments](#7-experiments) *(E1, E2 done; more to come)*
+7. [Experiments](#7-experiments) *(E1–E3 done; more to come)*
 
 ---
 
@@ -225,3 +225,4 @@ checked → how → what came out. Everything can be rerun.
 |---|---|---|---|
 | E1 | Is a nested CLAUDE.md loaded when the agent works in a sibling folder? | **No.** Child folders of the working directory loaded lazily on first read, and the parent folder loaded at session start. A sibling's CLAUDE.md was not loaded, with no notice in the output, even with `--add-dir`. With `--add-dir` plus `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` it loaded at session start. Read tool only, non-git tree, 21 runs, all consistent | [e1-nested-claude-md](experiments/e1-nested-claude-md/) |
 | E2 | What happens when two skills have similar descriptions? | **When the descriptions gave nothing to choose by, the wording didn't decide: swapping them didn't move the pick, and the skill whose name sorts first (also listed first) won 100 of 105 tie picks.** We can't tell list position from name preference (2 name pairs). Clear "for / not for" descriptions gave the right pick in 24 of 24 refund-prompt runs; separately, no skill fired on an unrelated prompt (36 of 36). Descriptive names rescued vague descriptions (23 of 24). Haiku sometimes called two skills (6 of 90 vs Sonnet 0 of 90). 216 runs, Haiku + Sonnet, 3 per cell | [e2-similar-skills](experiments/e2-similar-skills/) |
+| E3 | How much context does an MCP server with 40 tools use? | **With the default (tool search on): +564 input tokens, about 14 per tool (names only). Loaded up front (`ENABLE_TOOL_SEARCH=false`): +9,052, about 226 per tool.** `false` also loads the non-MCP tools Claude Code otherwise defers: +23,613 tokens with no MCP server (machine-specific, 5 plugins installed). `auto` loaded everything up to the 80 tools tested (1M window, 10% threshold). On 4 easy tasks with obvious tool names, deferral called the right tool in 12 of 12 runs, like `false` (first call right: 9/12 vs 11/12; the scoring was revised after seeing the data), at about one extra request per task. Haiku, 75 runs; real token counts from the API; `/context` estimate within 1–9% of them | [e3-mcp-tool-cost](experiments/e3-mcp-tool-cost/) |
