@@ -18,7 +18,7 @@ Contents:
 4. [Ready-made MCP connectors](#4-ready-made-mcp-connectors) *(to come)*
 5. [Security of the agent environment](#5-security-of-the-agent-environment) *(to come)*
 6. [Claude Code vs other agents](#6-claude-code-vs-other-agents) *(to come)*
-7. [Experiments](#7-experiments) *(E1 done; more to come)*
+7. [Experiments](#7-experiments) *(E1, E2 done; more to come)*
 
 ---
 
@@ -224,3 +224,4 @@ checked → how → what came out. Everything can be rerun.
 | # | Question | Result | Folder |
 |---|---|---|---|
 | E1 | Is a nested CLAUDE.md loaded when the agent works in a sibling folder? | **No.** Child folders of the working directory loaded lazily on first read, and the parent folder loaded at session start. A sibling's CLAUDE.md was not loaded, with no notice in the output, even with `--add-dir`. With `--add-dir` plus `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD=1` it loaded at session start. Read tool only, non-git tree, 21 runs, all consistent | [e1-nested-claude-md](experiments/e1-nested-claude-md/) |
+| E2 | What happens when two skills have similar descriptions? | **When the descriptions gave nothing to choose by, the wording didn't decide: swapping them didn't move the pick, and the skill whose name sorts first (also listed first) won 100 of 105 tie picks.** We can't tell list position from name preference (2 name pairs). Clear "for / not for" descriptions gave the right pick in 24 of 24 refund-prompt runs; separately, no skill fired on an unrelated prompt (36 of 36). Descriptive names rescued vague descriptions (23 of 24). Haiku sometimes called two skills (6 of 90 vs Sonnet 0 of 90). 216 runs, Haiku + Sonnet, 3 per cell | [e2-similar-skills](experiments/e2-similar-skills/) |

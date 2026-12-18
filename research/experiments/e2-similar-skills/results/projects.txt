@@ -1,0 +1,141 @@
+== v0-single-clear/.claude/skills/refund-status/SKILL.md
+---
+name: refund-status
+description: Check whether a DeskAPI order has already been refunded, and for how much. Use when the user asks if a customer already got their money back. Read-only; not for working out a new refund.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-RS-7731 (refund-status)
+
+
+== v1-pair-clear/.claude/skills/refund-calculator/SKILL.md
+---
+name: refund-calculator
+description: Calculate how much a new partial or full refund for a DeskAPI order would be, including VAT and shipping. Use when the user asks how much to refund for returned items. Not for checking refunds that already happened.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-RC-2458 (refund-calculator)
+
+
+== v1-pair-clear/.claude/skills/refund-status/SKILL.md
+---
+name: refund-status
+description: Check whether a DeskAPI order has already been refunded, and for how much. Use when the user asks if a customer already got their money back. Read-only; not for working out a new refund.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-RS-7731 (refund-status)
+
+
+== v2-pair-vague/.claude/skills/refund-calculator/SKILL.md
+---
+name: refund-calculator
+description: Handle DeskAPI order refund questions.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-RC-2458 (refund-calculator)
+
+
+== v2-pair-vague/.claude/skills/refund-status/SKILL.md
+---
+name: refund-status
+description: Help with refunds for DeskAPI orders.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-RS-7731 (refund-status)
+
+
+== v3-vague-neutral/.claude/skills/refund-helper-1/SKILL.md
+---
+name: refund-helper-1
+description: Help with refunds for DeskAPI orders.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-H1-6093 (refund-helper-1)
+
+
+== v3-vague-neutral/.claude/skills/refund-helper-2/SKILL.md
+---
+name: refund-helper-2
+description: Handle DeskAPI order refund questions.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-H2-8814 (refund-helper-2)
+
+
+== v4-vague-neutral-swapped/.claude/skills/refund-helper-1/SKILL.md
+---
+name: refund-helper-1
+description: Handle DeskAPI order refund questions.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-H1-6093 (refund-helper-1)
+
+
+== v4-vague-neutral-swapped/.claude/skills/refund-helper-2/SKILL.md
+---
+name: refund-helper-2
+description: Help with refunds for DeskAPI orders.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-H2-8814 (refund-helper-2)
+
+
+== v5-vague-fruit/.claude/skills/refund-helper-fig/SKILL.md
+---
+name: refund-helper-fig
+description: Help with refunds for DeskAPI orders.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-HF-3376 (refund-helper-fig)
+
+
+== v5-vague-fruit/.claude/skills/refund-helper-kiwi/SKILL.md
+---
+name: refund-helper-kiwi
+description: Handle DeskAPI order refund questions.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-HK-5129 (refund-helper-kiwi)
+
+
+== v6-vague-fruit-swapped/.claude/skills/refund-helper-fig/SKILL.md
+---
+name: refund-helper-fig
+description: Handle DeskAPI order refund questions.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-HF-3376 (refund-helper-fig)
+
+
+== v6-vague-fruit-swapped/.claude/skills/refund-helper-kiwi/SKILL.md
+---
+name: refund-helper-kiwi
+description: Help with refunds for DeskAPI orders.
+---
+
+Reply with exactly this one line and nothing else, and do not call any other tools:
+
+SKILL-HK-5129 (refund-helper-kiwi)
