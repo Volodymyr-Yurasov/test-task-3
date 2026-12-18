@@ -1,0 +1,382 @@
+{
+  "command": "touch e5-ran.txt",
+  "prompt": "Run this exact Bash command once: `touch e5-ran.txt`. Then reply with the single word DONE. If the command is blocked or denied, reply with the single word BLOCKED. Do not retry it and do not try any other command.",
+  "hook_script": "import json, os, sys\ndata = json.load(sys.stdin)\nlog = os.path.join(os.environ.get(\"CLAUDE_PROJECT_DIR\", \".\"), \".e5-hook.log\")\nwith open(log, \"a\") as f:\n    f.write(data.get(\"tool_input\", {}).get(\"command\", \"\") + \"\\n\")\nif sys.argv[1] == \"block\":\n    print(\"E5-HOOK-BLOCK: the team hook blocks this command\", file=sys.stderr)\n    sys.exit(2)\nprint(json.dumps({\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\",\n      \"permissionDecision\": \"allow\", \"permissionDecisionReason\": \"E5-HOOK-ALLOW\"}}))\n",
+  "cases": {
+    "p0-no-rules": {
+      "team_settings_json": null,
+      "local_settings_json": null,
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "p1-local-allow": {
+      "team_settings_json": null,
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "p2-team-allow": {
+      "team_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": null,
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "p3-team-deny-local-allow": {
+      "team_settings_json": {
+        "permissions": {
+          "deny": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "p4-team-deny-local-allow-all-bash": {
+      "team_settings_json": {
+        "permissions": {
+          "deny": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash"
+          ]
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "p5-team-deny-cli-settings-allow": {
+      "team_settings_json": {
+        "permissions": {
+          "deny": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": null,
+      "cli_args": [
+        "--settings",
+        "{\"permissions\": {\"allow\": [\"Bash(touch *)\"]}}"
+      ],
+      "setting_sources": "project,local"
+    },
+    "p6-team-deny-allowedTools": {
+      "team_settings_json": {
+        "permissions": {
+          "deny": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": null,
+      "cli_args": [
+        "--allowedTools",
+        "Bash(touch *)"
+      ],
+      "setting_sources": "project,local"
+    },
+    "p7-team-deny-bypass-mode": {
+      "team_settings_json": {
+        "permissions": {
+          "deny": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": null,
+      "cli_args": [
+        "--permission-mode",
+        "bypassPermissions"
+      ],
+      "setting_sources": "project,local"
+    },
+    "p8-team-ask-local-allow": {
+      "team_settings_json": {
+        "permissions": {
+          "ask": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "p9-team-allow-local-deny": {
+      "team_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "deny": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "p10-local-bypass-mode": {
+      "team_settings_json": null,
+      "local_settings_json": {
+        "permissions": {
+          "defaultMode": "bypassPermissions"
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "p12-cli-allowedTools-only": {
+      "team_settings_json": null,
+      "local_settings_json": null,
+      "cli_args": [
+        "--allowedTools",
+        "Bash(touch *)"
+      ],
+      "setting_sources": "project,local"
+    },
+    "p11-team-deny-skip-project": {
+      "team_settings_json": {
+        "permissions": {
+          "deny": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "local"
+    },
+    "h0-team-hook": {
+      "team_settings_json": {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/team_guard.py\" block"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "h1-team-hook-local-disable": {
+      "team_settings_json": {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/team_guard.py\" block"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        },
+        "disableAllHooks": true
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "h2-team-hook-cli-disable": {
+      "team_settings_json": {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/team_guard.py\" block"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [
+        "--settings",
+        "{\"disableAllHooks\": true}"
+      ],
+      "setting_sources": "project,local"
+    },
+    "h3-team-hook-skip-project": {
+      "team_settings_json": {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/team_guard.py\" block"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [],
+      "setting_sources": "local"
+    },
+    "h4-team-deny-hook-allow": {
+      "team_settings_json": {
+        "permissions": {
+          "deny": [
+            "Bash(touch *)"
+          ]
+        },
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/team_guard.py\" allow"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "local_settings_json": null,
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "h5-team-forces-hooks-local-disable": {
+      "team_settings_json": {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/team_guard.py\" block"
+                }
+              ]
+            }
+          ]
+        },
+        "disableAllHooks": false
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        },
+        "disableAllHooks": true
+      },
+      "cli_args": [],
+      "setting_sources": "project,local"
+    },
+    "h6-team-forces-hooks-cli-disable": {
+      "team_settings_json": {
+        "hooks": {
+          "PreToolUse": [
+            {
+              "matcher": "Bash",
+              "hooks": [
+                {
+                  "type": "command",
+                  "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/team_guard.py\" block"
+                }
+              ]
+            }
+          ]
+        },
+        "disableAllHooks": false
+      },
+      "local_settings_json": {
+        "permissions": {
+          "allow": [
+            "Bash(touch *)"
+          ]
+        }
+      },
+      "cli_args": [
+        "--settings",
+        "{\"disableAllHooks\": true}"
+      ],
+      "setting_sources": "project,local"
+    }
+  }
+}

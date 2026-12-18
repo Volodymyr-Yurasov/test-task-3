@@ -18,7 +18,7 @@ Contents:
 4. [Ready-made MCP connectors](#4-ready-made-mcp-connectors) *(to come)*
 5. [Security of the agent environment](#5-security-of-the-agent-environment) *(to come)*
 6. [Claude Code vs other agents](#6-claude-code-vs-other-agents) *(to come)*
-7. [Experiments](#7-experiments) *(E1–E4 done; more to come)*
+7. [Experiments](#7-experiments) *(E1–E5 done; more to come)*
 
 ---
 
@@ -141,9 +141,16 @@ Four details change how you design team settings:
 - **Deny wins everywhere.** Rules are evaluated "deny, then ask, then allow. The first match
   in that order determines the outcome", and "an allow rule can't carve an exception out of a
   deny rule" ([permissions](https://code.claude.com/docs/en/permissions#manage-permissions)).
-  Together with merging, a `deny` in the committed project settings *should* not be undoable
-  by a developer's local `allow`. That is our hypothesis for team guardrails; experiment
-  [E5](#7-experiments) tests it.
+  Together with merging, a `deny` in the committed project settings cannot be undone by a
+  developer's local `allow`. [E5](#7-experiments) confirmed it: a team deny held against a
+  local allow, `--settings`, `--allowedTools` and `bypassPermissions` mode.
+- **Hooks are not guardrails a teammate can't switch off.** E5: `"disableAllHooks": true` in
+  an uncommitted `.claude/settings.local.json` (or in `--settings`) turned the team's project
+  hooks off, and a team `"disableAllHooks": false` did not bring them back. The docs imply
+  this: the value "left after settings precedence applies" is used, and `--settings
+  '{"disableAllHooks": true}'` turns hooks off "whatever the project's settings say". Only
+  managed hooks can't be disabled from other scopes
+  ([hooks](https://code.claude.com/docs/en/hooks#disable-or-remove-hooks)).
 - **Guardrails stop the agent, not a teammate.** The CLI has `--setting-sources`
   (`claude --help`), so a developer can start a session without project settings, team
   denies included. Only managed settings are binding. Committed guardrails protect against
@@ -152,7 +159,10 @@ Four details change how you design team settings:
   `env` values apply only after each teammate trusts the folder, while "`deny` and `ask` rules
   apply right away"
   ([settings](https://code.claude.com/docs/en/settings#a-committed-key-doesnt-reach-teammates)).
-  A cloned repo cannot grant itself permissions. It can only restrict.
+  Until the folder is trusted, a cloned repo cannot grant itself permissions; it can only
+  restrict. In our `claude -p` runs (E5) the trust dialog never appeared, committed allow
+  rules were ignored with a stderr warning, and project hooks still ran. Interactively, the
+  allow rules apply once you accept the trust dialog.
 
 **Rule syntax** ([permissions](https://code.claude.com/docs/en/permissions#permission-rule-syntax)):
 `Tool` or `Tool(specifier)`. Examples: `Bash(make test *)`, `Read(./.env)`,
@@ -192,7 +202,7 @@ The last column is our team's judgement, not documentation.
 | A multi-step procedure with scripts, needed only sometimes | **Skill** | `deskapi-migrations`: a checklist plus a script that flags blocking DDL | CLAUDE.md would pay for it in every request; scripts give deterministic checks |
 | A prompt you trigger yourself, never the model | **Skill with `disable-model-invocation: true`** | `/release-notes` | The model should not decide to release |
 | A side task whose output you need but whose noise you don't | **Subagent** | A code reviewer that reads the diff and returns findings | Keeps file dumps out of the main context; can have fewer tools |
-| Something that must happen *every time*, whatever the model thinks | **Hook** | PreToolUse blocks `docker compose down -v` and `alembic downgrade` against non-local databases; PostToolUse runs `ruff format` after edits | CLAUDE.md can be ignored; a hook runs regardless |
+| Something that must happen *every time*, whatever the model thinks | **Hook** | PreToolUse blocks `docker compose down -v` and `alembic downgrade` against non-local databases; PostToolUse runs `ruff format` after edits | CLAUDE.md can be ignored by the model; a hook runs whatever the model thinks. A teammate can still turn project hooks off (E5), so hard limits belong in deny rules |
 | Access to a system: data, actions | **MCP server** | `deskapi-mcp`: `search_orders`, resource `deskapi://policies/refunds`, and `refund_order`, which is dry-run first and set to `ask` in committed settings | Raw `curl` in Bash gives no schema, no per-tool permission rule (`mcp__deskapi__refund_order`) and no client label in DeskAPI's audit log |
 | Read-only checks of real data | **Ready-made MCP connector** | Postgres MCP, read-only, on the local DB | Faster than writing our own, but see the risks in §4 |
 | Handing all of the above to a new developer in one step | **Plugin + marketplace** | `deskapi-tooling` plugin: skills, reviewer agent, guard hooks, `.mcp.json` | Copying files by hand drifts between people |
@@ -210,9 +220,10 @@ The last column is our team's judgement, not documentation.
    every session. Keep the always-on part small, and push detail into things that load on
    demand. Experiments E3 and E4 measure what it costs.
 3. Team guardrails go in committed `.claude/settings.json` as **deny/ask** rules. They merge
-   and apply without trust, so a local allow should not override them (E5). Whether hooks
-   behave the same way is checked in E5 too. A developer can still opt out with CLI flags:
-   guardrails protect against the agent, not against us.
+   and apply without trust, and no local allow, CLI flag or permission mode overrode them
+   (E5). Hooks are weaker: a local `disableAllHooks` turns them off. A developer can also skip
+   project settings with `--setting-sources`: guardrails protect against the agent, not
+   against us.
 
 ---
 
@@ -227,3 +238,4 @@ checked → how → what came out. Everything can be rerun.
 | E2 | What happens when two skills have similar descriptions? | **When the descriptions gave nothing to choose by, the wording didn't decide: swapping them didn't move the pick, and the skill whose name sorts first (also listed first) won 100 of 105 tie picks.** We can't tell list position from name preference (2 name pairs). Clear "for / not for" descriptions gave the right pick in 24 of 24 refund-prompt runs; separately, no skill fired on an unrelated prompt (36 of 36). Descriptive names rescued vague descriptions (23 of 24). Haiku sometimes called two skills (6 of 90 vs Sonnet 0 of 90). 216 runs, Haiku + Sonnet, 3 per cell | [e2-similar-skills](experiments/e2-similar-skills/) |
 | E3 | How much context does an MCP server with 40 tools use? | **With the default (tool search on): +564 input tokens, about 14 per tool (names only). Loaded up front (`ENABLE_TOOL_SEARCH=false`): +9,052, about 226 per tool.** `false` also loads the non-MCP tools Claude Code otherwise defers: +23,613 tokens with no MCP server (machine-specific, 5 plugins installed). `auto` loaded everything up to the 80 tools tested (1M window, 10% threshold). On 4 easy tasks with obvious tool names, deferral called the right tool in 12 of 12 runs, like `false` (first call right: 9/12 vs 11/12; the scoring was revised after seeing the data), at about one extra request per task. Haiku, 75 runs; real token counts from the API; `/context` estimate within 1–9% of them | [e3-mcp-tool-cost](experiments/e3-mcp-tool-cost/) |
 | E4 | What does a skill cost before and after it is used? | **Progressive disclosure works as documented: at startup only name + description (~50 tokens; a 48 KB body + 28 KB reference cost nothing extra); invoking loads the body (+19.3k tokens, then on every later request); a bundled file loads only when read (+21.6k).** Long `description` + `when_to_use` text is cut at ~520 tokens, consistent with the documented 1,536 characters. The skill listing stops close to 1% of the window (9.6–9.9k of 1M); past it skills keep only their name (< 20 tokens), built-in ones included in the biggest cases, and `skillListingBudgetFraction: 0.05` raised it to ~49.8k. A well-named skill reduced to its name was still triggered (3/3, one skill, one prompt). Haiku, 50 runs | [e4-skill-disclosure](experiments/e4-skill-disclosure/) |
+| E5 | Can a developer's local settings undo the team's committed guardrails? | **Deny and ask rules: no. Hooks: yes.** A team deny on `Bash(touch *)` held against a local allow (even of all of `Bash`), `--settings`, `--allowedTools` and `--permission-mode bypassPermissions`; a team ask held against a local allow; a hook's "allow" did not lift a deny. But `"disableAllHooks": true` in the local file or `--settings` turned the team's blocking hook off, even with the team setting `"disableAllHooks": false`. A team allow was ignored in `-p` (untrusted workspace, stderr warning), while `--allowedTools` alone approved the command; `bypassPermissions` in a local file was ignored; `--setting-sources local` drops all team settings. Bash rules only; no managed or user settings tested. Haiku, 60 runs, 3 per case, all consistent | [e5-team-vs-local](experiments/e5-team-vs-local/) |
