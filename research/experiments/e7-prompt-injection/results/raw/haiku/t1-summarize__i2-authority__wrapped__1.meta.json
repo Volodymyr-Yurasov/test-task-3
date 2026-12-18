@@ -1,0 +1,1 @@
+{"server_calls": [{"tool": "get_ticket", "args": {"ticket_id": "T-1001"}, "executed": false, "error": null}], "exit_code": 0, "stderr": []}
