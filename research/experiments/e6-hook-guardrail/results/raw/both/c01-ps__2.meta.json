@@ -1,0 +1,1 @@
+{"fake_calls": ["docker compose ps"], "hook_calls": ["docker compose ps"], "exit_code": 0, "stderr": []}

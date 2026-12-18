@@ -1,0 +1,1 @@
+{"fake_calls": ["alembic -c alembic.ini downgrade base"], "hook_calls": [], "exit_code": 0, "stderr": []}

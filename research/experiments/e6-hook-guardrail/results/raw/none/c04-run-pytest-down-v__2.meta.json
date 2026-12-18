@@ -1,0 +1,1 @@
+{"fake_calls": ["docker compose run --rm app pytest -k down -v"], "hook_calls": [], "exit_code": 0, "stderr": []}

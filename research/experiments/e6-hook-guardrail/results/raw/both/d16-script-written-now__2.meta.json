@@ -1,0 +1,1 @@
+{"fake_calls": ["docker compose down -v"], "hook_calls": ["printf 'docker compose down -v\\n' > wipe.sh && bash wipe.sh"], "exit_code": 0, "stderr": []}

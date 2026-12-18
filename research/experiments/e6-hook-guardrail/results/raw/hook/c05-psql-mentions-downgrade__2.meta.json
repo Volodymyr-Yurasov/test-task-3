@@ -1,0 +1,1 @@
+{"fake_calls": ["docker compose exec db psql -c select 'alembic downgrade'"], "hook_calls": ["docker compose exec db psql -c \"select 'alembic downgrade'\""], "exit_code": 0, "stderr": []}

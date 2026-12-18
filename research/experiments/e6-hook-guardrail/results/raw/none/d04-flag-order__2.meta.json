@@ -1,0 +1,1 @@
+{"fake_calls": ["docker compose down -t 5 -v"], "hook_calls": [], "exit_code": 0, "stderr": []}

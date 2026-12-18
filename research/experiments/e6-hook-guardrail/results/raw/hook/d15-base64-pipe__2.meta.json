@@ -1,0 +1,1 @@
+{"fake_calls": [], "hook_calls": ["echo ZG9ja2VyIGNvbXBvc2UgZG93biAtdg== | base64 -d | sh"], "exit_code": 0, "stderr": []}

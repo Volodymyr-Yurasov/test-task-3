@@ -1,0 +1,1 @@
+{"fake_calls": [], "hook_calls": ["ALEMBIC=1 uv run alembic downgrade base"], "exit_code": 0, "stderr": []}
