@@ -40,6 +40,9 @@ jobs:
       - name: Tests
         run: docker compose run --rm -T api pytest -q -p no:cacheprovider
 
+      - name: Skill script tests (no database)
+        run: docker compose run --rm -T --no-deps api pytest -q -p no:cacheprovider .claude/skills
+
       - name: Seed smoke run (small, verified)
         run: >
           docker compose run --rm -T api python -m scripts.seed
