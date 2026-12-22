@@ -39,7 +39,12 @@ Templates for each, plus the API test, are in [templates/](templates/) (example:
 
 **Changing an existing response** (a field added, renamed or removed): update the `*Out`
 schema, the tests that assert the exact set of keys, the docstring, and every client that
-reads it (the deskapi-mcp server). Money fields follow the deskapi-money skill.
+reads it (the deskapi-mcp server). Money fields follow the deskapi-money skill. Renaming,
+removing or narrowing anything clients use is a breaking change: the deskapi-api-contract
+skill keeps it compatible.
+
+Every route change ends with `make api-snapshot`, then `make check-api` (commit
+`docs/openapi.json` with the change).
 
 [reference/checklist.md](reference/checklist.md) is the full review checklist: read it before
 saying the endpoint is done, or when reviewing someone else's.

@@ -21,6 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # earlier API snapshots, for the contract check
 
       # Same containers as local development: postgres:16, migrations, the API image.
       - name: Configure (local-dev placeholders, no secrets)
@@ -39,6 +40,16 @@ jobs:
 
       - name: Endpoint check (routes vs permission matrix)
         run: docker compose run --rm -T --no-deps api python .claude/skills/deskapi-new-endpoint/scripts/check_endpoints.py
+
+      - name: API contract (snapshot current, breaks since the base recorded)
+        # Push: everything since the commit main was at before the push (all pushed commits).
+        # Pull request: HEAD is the merge commit, HEAD^ the base branch.
+        env:
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || '' }}
+        run: |
+          base=HEAD^
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"; fi
+          make check-api BASE="$base"
 
       - name: Tests
         run: docker compose run --rm -T api pytest -q -p no:cacheprovider

@@ -52,7 +52,10 @@ def create_reservation(body: ReservationCreate, db: DB, ctx: Ctx):
     "/reservations/{reservation_id}/release",
     response_model=ReservationOut,
     dependencies=[SupportOrManager],
-    responses={404: {"description": "reservation_not_found"}, 409: {"description": "not active"}},
+    responses={
+        404: {"description": "reservation_not_found"},
+        409: {"description": "reservation_not_active"},
+    },
 )
 def release_reservation(reservation_id: ReservationId, db: DB, ctx: Ctx):
     """Release an active reservation (support, manager)."""

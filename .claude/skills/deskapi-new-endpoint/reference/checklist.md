@@ -58,4 +58,5 @@ Go through it before calling an endpoint done. Each line says where the conventi
       `X-DeskAPI-Client`; pagination across two pages.
 - [ ] `python3 .claude/skills/deskapi-new-endpoint/scripts/check_endpoints.py` has no errors
       (`make check-endpoints`; it also runs in CI).
+- [ ] `make check-api` passes after `make api-snapshot`; `docs/openapi.json` is in the commit.
 - [ ] `make test` and `make lint` pass; the route shows up correctly in `/docs`.
