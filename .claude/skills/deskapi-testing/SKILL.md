@@ -14,8 +14,8 @@ needed: `docker compose run` starts Postgres (and, as a side effect, upgrades th
 
 1. Only what your change touches. Pick the files with the script, then run them:
    ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/related_tests.py --explain        # uncommitted changes
-   python3 ${CLAUDE_SKILL_DIR}/scripts/related_tests.py --base main --run  # branch + run them
+   python3 "${CLAUDE_SKILL_DIR}/scripts/related_tests.py" --explain        # uncommitted changes
+   python3 "${CLAUDE_SKILL_DIR}/scripts/related_tests.py" --base main --run  # branch + run them
    ```
    (Standard library + git only. Where `python3` is missing (Windows) use `python`, or
    `uv run --no-project python`.)

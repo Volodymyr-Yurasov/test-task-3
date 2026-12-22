@@ -37,6 +37,9 @@ jobs:
       - name: Migrations match the models
         run: docker compose run --rm -T api alembic check
 
+      - name: Endpoint check (routes vs permission matrix)
+        run: docker compose run --rm -T --no-deps api python .claude/skills/deskapi-new-endpoint/scripts/check_endpoints.py
+
       - name: Tests
         run: docker compose run --rm -T api pytest -q -p no:cacheprovider
 

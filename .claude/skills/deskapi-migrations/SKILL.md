@@ -21,8 +21,8 @@ rows and live traffic, whatever the seed has.
    **Data changed?** Read [reference/data-migrations.md](reference/data-migrations.md).
 3. **Check** it, and fix every error:
    ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/check_migration.py          # changed migrations
-   python3 ${CLAUDE_SKILL_DIR}/scripts/check_migration.py --list-rules
+   python3 "${CLAUDE_SKILL_DIR}/scripts/check_migration.py"          # changed migrations
+   python3 "${CLAUDE_SKILL_DIR}/scripts/check_migration.py" --list-rules
    ```
    Standard library only, Python ≥ 3.10. Where `python3` is missing (Windows) use `python`,
    or `uv run --no-project python`.

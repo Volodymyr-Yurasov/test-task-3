@@ -32,8 +32,8 @@ description: Write, change or review DeskAPI code that computes, stores, splits,
    [reference/patterns.md](reference/patterns.md).
 2. Write the code, then run the checker and fix every error:
    ```bash
-   python3 ${CLAUDE_SKILL_DIR}/scripts/check_money.py          # changed files
-   python3 ${CLAUDE_SKILL_DIR}/scripts/check_money.py --all    # app/, scripts/, migrations/
+   python3 "${CLAUDE_SKILL_DIR}/scripts/check_money.py"          # changed files
+   python3 "${CLAUDE_SKILL_DIR}/scripts/check_money.py" --all    # app/, scripts/, migrations/
    ```
    Standard library only. A warning you accept needs a reason on the line or the line above:
    `# money-check: ignore F103 -- ratio for a log line, not money`.
