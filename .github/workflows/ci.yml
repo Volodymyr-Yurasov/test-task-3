@@ -43,6 +43,9 @@ jobs:
       - name: Skill script tests (no database)
         run: docker compose run --rm -T --no-deps api pytest -q -p no:cacheprovider .claude/skills
 
+      - name: Money check (no float in money code)
+        run: docker compose run --rm -T --no-deps api python .claude/skills/deskapi-money/scripts/check_money.py --all
+
       - name: Seed smoke run (small, verified)
         run: >
           docker compose run --rm -T api python -m scripts.seed

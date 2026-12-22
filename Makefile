@@ -1,4 +1,4 @@
-.PHONY: env up down logs test test-skills lint fmt migrate shell create-user create-token revoke-token deactivate-user expire-reservations seed reseed
+.PHONY: env up down logs test test-skills check-money lint fmt migrate shell create-user create-token revoke-token deactivate-user expire-reservations seed reseed
 
 env:
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
@@ -18,6 +18,10 @@ test: env
 # Tests of the scripts shipped with .claude/skills (no database needed)
 test-skills: env
 	docker compose run --rm -T --no-deps api pytest -q -p no:cacheprovider .claude/skills
+
+# No float / unsafe rounding in money code (deskapi-money skill)
+check-money: env
+	docker compose run --rm -T --no-deps api python .claude/skills/deskapi-money/scripts/check_money.py --all
 
 lint: env
 	docker compose run --rm --no-deps api sh -c "ruff check . && ruff format --check ."
