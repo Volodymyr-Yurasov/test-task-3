@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers (docker/postgres-init): a CRLF checkout on
+# Windows (core.autocrlf=true) makes Postgres fail with "cannot execute: required file not found".
+* text=auto
+*.sh text eol=lf

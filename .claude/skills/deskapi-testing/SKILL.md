@@ -17,10 +17,14 @@ needed: `docker compose run` starts Postgres (and, as a side effect, upgrades th
    python3 ${CLAUDE_SKILL_DIR}/scripts/related_tests.py --explain        # uncommitted changes
    python3 ${CLAUDE_SKILL_DIR}/scripts/related_tests.py --base main --run  # branch + run them
    ```
-   It follows imports transitively and matches test names, and prints the pytest arguments,
-   or `tests` (= everything) when a shared file, a model, an unmapped module changed or git
-   failed. Empty output means no Python code changed. `--base main` falls back to
-   `origin/main`.
+   (Standard library + git only. Where `python3` is missing (Windows) use `python`, or
+   `uv run --no-project python`.)
+   It compares each changed module with its version in git and follows only the functions
+   that really changed (through imports, including factories, and through route paths used
+   in tests); comment-only edits select nothing. It prints the pytest arguments, or `tests`
+   (= everything) when a shared file, a model, an unmapped module changed or git failed.
+   Empty output means no Python code changed. File paths given as arguments are followed as
+   whole modules (wider). `--base main` falls back to `origin/main`.
 2. One test: `docker compose run --rm -T api pytest -q tests/test_refunds.py -k partial`.
 3. Before saying "done": the whole suite, `make test` (~50 s), and `make lint`.
 

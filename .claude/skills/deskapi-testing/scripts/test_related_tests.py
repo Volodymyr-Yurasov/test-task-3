@@ -285,6 +285,292 @@ def test_git_paths_with_spaces_and_unicode_and_bad_base(tmp_path):
         rt.changed_files(tmp_path, base="no-such-ref")
 
 
+# --- by name: only what really changed is followed -------------------------------------------
+
+REFUNDS_V1 = """\
+def _share(t, q):
+    return t // q
+
+
+def unit_share(t, q):
+    return _share(t, q)
+
+
+def create_refund(order):
+    return order
+"""
+
+
+@pytest.fixture
+def name_tree(tmp_path: Path) -> Path:
+    """Shaped like the real repo: factories import one helper from refunds; most tests use
+    factories through the module alias `f`; one test reaches the refund route over HTTP."""
+    return make_tree(
+        tmp_path,
+        {
+            "app/services/refunds.py": REFUNDS_V1,
+            "app/services/audit.py": "def record(x):\n    return x\n",
+            "app/api/v1/refunds.py": (
+                "from app.services import refunds as svc\n\n\n"
+                '@router.post("/orders/{order_id}/refunds")\n'
+                "def create(order_id):\n    return svc.create_refund(order_id)\n"
+            ),
+            "tests/conftest.py": "def as_support():\n    return 1\n",
+            "tests/factories.py": (
+                "from app.services.refunds import unit_share\n\n\n"
+                "def make_user():\n    return 1\n\n\n"
+                "def make_refund():\n    return unit_share(1, 1)\n"
+            ),
+            "tests/test_tokens.py": (
+                "from tests import factories as f\n\n\ndef test_t():\n    f.make_user()\n"
+            ),
+            "tests/test_reports_api.py": (
+                "from tests import factories as f\n\n\ndef test_r():\n    f.make_refund()\n"
+            ),
+            "tests/test_history.py": (
+                "def test_h(c, o):\n"
+                "    c.post(f\"/api/v1/orders/{o['id']}/refunds\")\n"
+                '    c.get(f"/api/v1/orders/{o.id}")\n'
+            ),
+            "tests/test_orders_api.py": 'def test_o(c):\n    c.get("/api/v1/orders/1/refunds/x")\n',
+            "tests/test_refunds.py": "",
+            "tests/test_permissions_matrix.py": "",
+            "tests/test_openapi.py": "",
+            "tests/test_router_auth.py": "",
+        },
+    )
+
+
+def select_changed(root: Path, path: str, new_text: str | None, old_text: str) -> rt.Selection:
+    """Write `new_text` (None = delete the file) and select with `old_text` as the old one."""
+    p = root / path
+    if new_text is None:
+        p.unlink()
+    else:
+        p.write_text(new_text)
+    return rt.select([path], root, {path: old_text})
+
+
+def test_unused_function_change_does_not_follow_factories(name_tree):
+    new = REFUNDS_V1.replace("return order", "return order + 1")
+    sel = select_changed(name_tree, "app/services/refunds.py", new, REFUNDS_V1)
+    assert not sel.run_all
+    got = names(sel)
+    assert {"test_refunds.py", "test_history.py", "test_permissions_matrix.py"} <= got
+    assert not got & {"test_tokens.py", "test_reports_api.py"}
+    assert "changed create_refund" in sel.reasons["app/services/refunds.py"]
+
+
+def test_function_used_by_factories_is_followed_through_the_alias(name_tree):
+    new = REFUNDS_V1.replace("return _share(t, q)", "return _share(t, q) + 0")
+    sel = select_changed(name_tree, "app/services/refunds.py", new, REFUNDS_V1)
+    got = names(sel)
+    assert "test_reports_api.py" in got  # f.make_refund -> unit_share
+    assert "test_tokens.py" not in got  # f.make_user only
+    assert "test_history.py" not in got  # the route handler did not change
+
+
+def test_private_helper_change_reaches_its_callers(name_tree):
+    new = REFUNDS_V1.replace("return t // q", "return -(-t // q)")
+    sel = select_changed(name_tree, "app/services/refunds.py", new, REFUNDS_V1)
+    assert "test_reports_api.py" in names(sel)  # _share <- unit_share <- factories
+
+
+def test_comment_and_formatting_change_selects_nothing(name_tree):
+    new = "# a comment\n" + REFUNDS_V1.replace("return t // q", "return  t//q  # same")
+    sel = select_changed(name_tree, "app/services/refunds.py", new, REFUNDS_V1)
+    assert not sel.run_all and sel.tests == set()
+    assert "no code change" in sel.reasons["app/services/refunds.py"]
+
+
+def test_module_level_statement_marks_the_whole_module(name_tree):
+    new = REFUNDS_V1 + "\nregistry.update(x=1)\n"
+    sel = select_changed(name_tree, "app/services/refunds.py", new, REFUNDS_V1)
+    got = names(sel)
+    assert {"test_reports_api.py", "test_history.py"} <= got
+    assert "the whole module" in sel.reasons["app/services/refunds.py"]
+
+
+def test_conftest_using_a_changed_name_runs_everything(name_tree):
+    (name_tree / "tests/conftest.py").write_text(
+        "from app.services import audit\n\n\ndef as_support():\n    return audit.record(1)\n"
+    )
+    old = "def record(x):\n    return x\n"
+    sel = select_changed(name_tree, "app/services/audit.py", old.replace("x\n", "x + 1\n"), old)
+    assert sel.run_all
+    assert "conftest" in sel.reasons["app/services/audit.py"]
+
+
+def test_deleted_module_selects_its_importers(name_tree):
+    sel = select_changed(name_tree, "app/services/refunds.py", None, REFUNDS_V1)
+    assert {"test_reports_api.py", "test_history.py"} <= names(sel)
+
+
+def test_new_module_without_tests_fails_safe(name_tree):
+    path = "app/services/brand_new.py"
+    sel = select_changed(name_tree, path, "def x():\n    return 1\n", "")
+    assert sel.run_all
+
+
+def test_unparsable_old_text_falls_back_to_module_closure(name_tree):
+    sel = select_changed(name_tree, "app/services/refunds.py", REFUNDS_V1, "def (:\n")
+    assert {"test_reports_api.py", "test_tokens.py"} <= names(sel)  # closure through factories
+
+
+def test_route_pattern():
+    pat = rt.route_pattern("/orders/{order_id}/refunds")
+    assert pat.search('f"/api/v1/orders/{order.id}/refunds"')
+    assert pat.search("f\"/api/v1/orders/{order['id']}/refunds\"")
+    assert pat.search('"/api/v1/orders/42/refunds?dry_run=true"')
+    assert pat.search('("POST", "/orders/{id}/refunds")')
+    assert not pat.search('"/api/v1/orders/42/refunds/x"')
+    assert not pat.search('"/api/v1/orders/42"')
+    assert not rt.route_pattern("/orders").search('"/api/v1/orders/42"')
+    assert rt.route_pattern("/orders").search('"/api/v1/orders?status=paid"')
+
+
+def test_fixed_point_with_cycles_terminates(tmp_path):
+    # a <-> b import each other; a regression of `done |= keys` looped forever here
+    make_tree(
+        tmp_path,
+        {
+            "app/services/a.py": "from app.services.b import g\n\n\ndef f():\n    return g()\n",
+            "app/services/b.py": "from app.services.a import f\n\n\ndef g():\n    return f()\n",
+            "tests/test_a.py": "from app.services.a import f\n",
+        },
+    )
+    old = (tmp_path / "app/services/b.py").read_text()
+    sel = select_changed(tmp_path, "app/services/b.py", old.replace("f()", "f() + 1"), old)
+    assert "test_a.py" in names(sel)
+
+
+def test_round_cap_falls_back_to_module_closure(name_tree, monkeypatch):
+    infos = rt.code_infos(name_tree, set())
+    with pytest.raises(rt.PropagationLimit):
+        rt.propagate(infos, "app.services.refunds", {"unit_share"}, False, max_rounds=0)
+
+    def stuck(*a, **k):
+        raise rt.PropagationLimit("stuck")
+
+    monkeypatch.setattr(rt, "propagate", stuck)
+    new = REFUNDS_V1.replace("return order", "return order + 1")
+    sel = select_changed(name_tree, "app/services/refunds.py", new, REFUNDS_V1)
+    assert "test_tokens.py" in names(sel)  # module mode: everything that imports factories
+
+
+@pytest.mark.parametrize(
+    "imp,use",
+    [
+        ("import app.services.refunds", "app.services.refunds.create_refund(1)"),
+        ("import app.services.refunds as r", "r.create_refund(1)"),
+        ("import app", "app.services.refunds.create_refund(1)"),
+    ],
+)
+def test_dotted_module_imports_are_followed_to_the_name(name_tree, imp, use):
+    (name_tree / "tests/test_chain.py").write_text(f"{imp}\n\n\ndef test_c():\n    {use}\n")
+    (name_tree / "app/__init__.py").write_text("")
+    new = REFUNDS_V1.replace("return order", "return order + 1")
+    sel = select_changed(name_tree, "app/services/refunds.py", new, REFUNDS_V1)
+    assert "test_chain.py" in names(sel)
+    (name_tree / "app/services/refunds.py").write_text(REFUNDS_V1)
+    other = REFUNDS_V1.replace("return _share(t, q)", "return _share(t, q) + 0")
+    sel = select_changed(name_tree, "app/services/refunds.py", other, REFUNDS_V1)
+    assert "test_chain.py" not in names(sel)  # it uses create_refund only
+
+
+def test_re_export_inside_try_is_followed(name_tree):
+    (name_tree / "app/services/facade.py").write_text(
+        "try:\n    from app.services.refunds import create_refund\n"
+        "except ImportError:\n    create_refund = None\n"
+    )
+    (name_tree / "tests/test_facade_user.py").write_text(
+        "from app.services.facade import create_refund\n\n\ndef test_f():\n    create_refund(1)\n"
+    )
+    new = REFUNDS_V1.replace("return order", "return order + 1")
+    sel = select_changed(name_tree, "app/services/refunds.py", new, REFUNDS_V1)
+    assert "test_facade_user.py" in names(sel)
+
+
+def test_module_docstring_counts_only_where_code_reads_it(name_tree):
+    sel = select_changed(
+        name_tree,
+        "app/services/refunds.py",
+        '"""New."""\n' + REFUNDS_V1,
+        '"""Old."""\n' + REFUNDS_V1,
+    )
+    assert not sel.run_all and sel.tests == set()
+    assert "docstring only" in sel.reasons["app/services/refunds.py"]
+
+    tool = '"""{}"""\n\n\ndef main():\n    return __doc__\n'
+    (name_tree / "scripts").mkdir()
+    (name_tree / "scripts/tool.py").write_text(tool.format("Old."))
+    (name_tree / "tests/test_cli.py").write_text(
+        "from scripts import tool\n\n\ndef test_m():\n    tool.main()\n"
+    )
+    sel = select_changed(name_tree, "scripts/tool.py", tool.format("New."), tool.format("Old."))
+    assert "test_cli.py" in names(sel)
+
+
+def test_policy_documents_follow_their_loader(tmp_path):
+    make_tree(
+        tmp_path,
+        {
+            "policies/refunds.md": "# Refunds\n",
+            "app/services/policies.py": "def load_policy(n):\n    return n\n",
+            "tests/test_policies_api.py": "",
+            "tests/test_tokens.py": "",
+        },
+    )
+    sel = rt.select(["policies/refunds.md"], tmp_path)
+    assert not sel.run_all and names(sel) == {"test_policies_api.py"}
+    assert "read by app/services/policies.py" in sel.reasons["policies/refunds.md"]
+    (tmp_path / "app/services/policies.py").unlink()
+    assert rt.select(["policies/refunds.md"], tmp_path).run_all
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
+def test_git_old_sources_follow_by_name(name_tree):
+    def git(*args):
+        subprocess.run(["git", *args], cwd=name_tree, check=True, capture_output=True)
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.invalid")
+    git("config", "user.name", "t")
+    git("add", ".")
+    git("commit", "-qm", "base")
+    path = "app/services/refunds.py"
+    (name_tree / path).write_text(REFUNDS_V1.replace("return order", "return order + 1"))
+    (name_tree / "app/services/ünï.py").write_text("x = 1\n")  # untracked, non-ASCII name
+    changed = rt.changed_files(name_tree)
+    assert changed == ["app/services/refunds.py", "app/services/ünï.py"]
+    olds = rt.old_sources(name_tree, rt.diff_base(name_tree), changed)
+    assert olds == {path: REFUNDS_V1, "app/services/ünï.py": ""}
+    git("checkout", "-qb", "feature")
+    assert rt.old_sources(name_tree, rt.diff_base(name_tree, "main"), [path]) == {path: REFUNDS_V1}
+    sel = rt.select([path], name_tree, olds)
+    assert "test_tokens.py" not in names(sel)
+
+
+def test_real_repo_unused_by_factories_is_narrow():
+    path = "app/services/refunds.py"
+    text = (REPO / path).read_text(encoding="utf-8")
+    old = text.replace("def create_refund(", "def create_refund_before(", 1)
+    sel = rt.select([path], REPO, {path: old})
+    assert not sel.run_all
+    got = names(sel)
+    assert {"test_refunds.py", "test_lock_timeout.py", "test_audit_api.py"} <= got
+    assert not got & {"test_pricing.py", "test_tokens.py", "test_products_api.py"}
+    assert len(got) < len(rt.list_test_files(REPO)) // 2
+
+
+def test_real_repo_helper_used_by_factories_reaches_factory_users():
+    path = "app/services/refunds.py"
+    text = (REPO / path).read_text(encoding="utf-8")
+    old = text.replace("def unit_share(", "def unit_share_before(", 1)
+    sel = rt.select([path], REPO, {path: old})
+    assert {"test_refunds.py", "test_factories.py", "test_reports_api.py"} <= names(sel)
+
+
 def test_main_falls_back_to_whole_suite_when_git_fails(monkeypatch, capsys, tree):
     monkeypatch.setattr(rt, "repo_root", lambda start: tree)
 
