@@ -1,0 +1,74 @@
+s
+
+#14 [migrate] exporting to image
+#14 exporting layers 0.0s done
+#14 exporting manifest sha256:2c4d27a8453d0cc5935ccda0b1ae77bcdede99c44947001452795e1269f5a342 done
+#14 exporting config sha256:603059b4b002106b41a56735e5d4977f278799dec04a917c56ecfdfca47a0720 done
+#14 exporting attestation manifest sha256:432cf8aca92aa3ae3b7a6291fcd9a7976623f02bafe852eea90382e0dc55780d done
+#14 exporting manifest list sha256:7c57a19a6c732a717dcb3b6e9ac476c9ab01f62f97db34994b58e6d8346c413f done
+#14 naming to docker.io/library/skilleval-q2-without-2-grade-migrate:latest
+#14 naming to docker.io/library/skilleval-q2-without-2-grade-migrate:latest done
+#14 unpacking to docker.io/library/skilleval-q2-without-2-grade-migrate:latest 0.0s done
+#14 DONE 0.1s
+
+#15 [migrate] resolving provenance for metadata file
+#15 DONE 0.0s
+
+#16 [api internal] load build definition from Dockerfile
+#16 transferring dockerfile: 610B done
+#16 DONE 0.0s
+
+#2 [api internal] load metadata for docker.io/library/python:3.12-slim
+#2 DONE 1.1s
+
+#3 [api internal] load metadata for ghcr.io/astral-sh/uv:0.13.17
+#3 DONE 0.9s
+
+#17 [api internal] load .dockerignore
+#17 transferring context: 150B done
+#17 DONE 0.0s
+
+#18 [api internal] load build context
+#18 transferring context: 17.32kB 0.0s done
+#18 DONE 0.0s
+
+#6 [api stage-0 1/7] FROM docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+#6 resolve docker.io/library/python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 0.0s done
+#6 DONE 0.1s
+
+#5 [api] FROM ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9
+#5 resolve ghcr.io/astral-sh/uv:0.13.17@sha256:8378047194bd6f361220fb1a9af9cebb3f348ae967f2c7d5997d47fc3dd64fe9 0.0s done
+#5 DONE 0.1s
+
+#19 [api stage-0 5/7] COPY --chown=app:app pyproject.toml uv.lock ./
+#19 CACHED
+
+#11 [api stage-0 3/7] RUN useradd --create-home --uid 1000 app && mkdir -p /opt/venv /app && chown app:app /opt/venv /app
+#11 CACHED
+
+#10 [api stage-0 4/7] WORKDIR /app
+#10 CACHED
+
+#20 [api stage-0 6/7] RUN uv sync --frozen
+#20 CACHED
+
+#8 [api stage-0 2/7] COPY --from=ghcr.io/astral-sh/uv:0.13.17 /uv /uvx /bin/
+#8 CACHED
+
+#21 [api stage-0 7/7] COPY --chown=app:app . .
+#21 CACHED
+
+#22 [api] exporting to image
+#22 exporting layers done
+#22 exporting manifest sha256:ed13dbe11cae703c57373e59160fa450ee0d41315884c489394b4c7973c9413f done
+#22 exporting config sha256:ead6b84c617e4855e40fd36bdcf0026280b533de6799a10a12b1f9fe6b51b67c done
+#22 exporting attestation manifest sha256:772b03c18b6c1df556a270386bafc91da9366cc6cceafee417f1dcb26c6dbae5 0.0s done
+#22 exporting manifest list sha256:82168873dba581f617ca64fd3a8e4525909a81b670b80e0f4d988edb606abb97 done
+#22 naming to docker.io/library/skilleval-q2-without-2-grade-api:latest done
+#22 unpacking to docker.io/library/skilleval-q2-without-2-grade-api:latest done
+#22 DONE 0.1s
+
+#23 [api] resolving provenance for metadata file
+#23 DONE 0.0s
+ api  Built
+ migrate  Built

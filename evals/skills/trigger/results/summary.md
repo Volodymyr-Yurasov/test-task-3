@@ -112,7 +112,7 @@ Prompts with no expected skill: a DeskAPI skill outside the prompt's `also_ok` w
 
 ## heldout-it3 / sonnet
 
-- Model: claude-sonnet-5-5; Claude Code 2.1.332; descriptions: `iterations/heldout-it3.json` (from `28eaddc + it2 edits + it3 edit to deskapi-new-endpoint`)
+- Model: claude-sonnet-5-5; Claude Code 2.1.332; descriptions: `iterations/heldout-it3.json` (from `68ecc0b`)
 - Runs: 60 over 20 prompts; not ending normally: 0
 - Tokens (input incl. cache + output): 1,689,093; time: 4.4 min of session time; estimated API-equivalent cost: $1.84
 
@@ -192,7 +192,7 @@ Prompts with no expected skill: a DeskAPI skill outside the prompt's `also_ok` w
 
 ## heldout2-it3 / sonnet
 
-- Model: claude-sonnet-5-5; Claude Code 2.1.332; descriptions: `iterations/heldout2-it3.json` (from `28eaddc + it2 edits + it3 edit to deskapi-new-endpoint`)
+- Model: claude-sonnet-5-5; Claude Code 2.1.332; descriptions: `iterations/heldout2-it3.json` (from `68ecc0b`)
 - Runs: 42 over 14 prompts; not ending normally: 0
 - Tokens (input incl. cache + output): 1,642,569; time: 4.7 min of session time; estimated API-equivalent cost: $1.68
 
@@ -569,7 +569,7 @@ Prompts with no expected skill: a DeskAPI skill outside the prompt's `also_ok` w
 
 ## it3 / sonnet
 
-- Model: claude-sonnet-5-5; Claude Code 2.1.332; descriptions: `iterations/it3.json` (from `28eaddc + it2 edits + it3 edit to deskapi-new-endpoint`)
+- Model: claude-sonnet-5-5; Claude Code 2.1.332; descriptions: `iterations/it3.json` (from `68ecc0b`)
 - Runs: 429 over 143 prompts; not ending normally: 0
 - Tokens (input incl. cache + output): 16,566,322; time: 46.8 min of session time; estimated API-equivalent cost: $18.02
 

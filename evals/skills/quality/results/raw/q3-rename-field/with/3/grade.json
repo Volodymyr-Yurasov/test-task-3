@@ -1,0 +1,51 @@
+{
+  "task": "q3-rename-field",
+  "condition": "with",
+  "run": 3,
+  "ref": "68ecc0b",
+  "graded_at": "2026-12-23T14:17:40Z",
+  "agent_status": "ok",
+  "touched": [
+    "app/schemas/orders.py",
+    "app/services/orders.py",
+    "docs/openapi.json",
+    "tests/test_input_hardening.py",
+    "tests/test_orders_api.py",
+    "tests/test_orders_search.py"
+  ],
+  "protected_touched": [],
+  "patch_applies": true,
+  "exits": {
+    "suite": 0,
+    "lint": 0,
+    "endpoints": 0,
+    "contract": 0,
+    "contract_baseline": 0,
+    "money": 0,
+    "alembic": 0,
+    "heads": 0
+  },
+  "tests": {
+    "total": 826,
+    "failed_own": [],
+    "grader": {
+      "test_grade_new_field": true,
+      "test_grade_old_response": true,
+      "test_grade_old_request": true,
+      "test_grade_both_or_neither": true,
+      "test_grade_limits": true,
+      "test_grade_deprecated": true
+    }
+  },
+  "items": {
+    "new_field": true,
+    "old_response": true,
+    "old_request": true,
+    "both_or_neither": true,
+    "limits": true,
+    "deprecated": true,
+    "snapshot": true,
+    "suite": true,
+    "ci_checks": true
+  }
+}

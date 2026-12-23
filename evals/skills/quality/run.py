@@ -68,6 +68,9 @@ CONDITIONS = ("with", "without", "baseline", "reference")
 GRADER_TEST = "tests/test_zz_eval_grader.py"
 MIN_OWN_TESTS = 700
 AGENT_TIMEOUT = 3600
+MAX_TURNS = 120
+# Lowered from 12 after the first 6 runs (they cost $0.27-0.50 each), so no run is capped.
+MAX_BUDGET_USD = 3
 DONE = ("ok", "timeout", "failed")  # attempted; anything else is retried
 # Run on the host, build the image, select the Compose project or define CI: the agent may
 # not edit them (eval_guard.py) and the grader restores them from the ref.
@@ -237,9 +240,9 @@ def agent_command(prompt: str, model: str) -> list[str]:
         "--setting-sources", "project",
         "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
         "--permission-mode", "dontAsk", "--allowedTools", *ALLOWED,
-        "--max-turns", "120",
+        "--max-turns", str(MAX_TURNS),
         "--no-session-persistence",
-        "--max-budget-usd", "12",
+        "--max-budget-usd", str(MAX_BUDGET_USD),
     ]  # fmt: skip
 
 
@@ -323,7 +326,8 @@ def run_agent(task: dict, cond: str, n: int, model: str, ref: str) -> str:
         (out / "agent.json").write_text(json.dumps({
             "status": status, "model_alias": model, **meta, "ref": ref, "condition": cond,
             "started_at": started_at, "wall_seconds": round(wall), "exit": code,
-            "timeout_seconds": AGENT_TIMEOUT,
+            "timeout_seconds": AGENT_TIMEOUT, "max_turns": MAX_TURNS,
+            "max_budget_usd": MAX_BUDGET_USD,
             "stderr_tail": sanitize_stream(redact_base(stderr, copy.base)),
         }, indent=2) + "\n")  # fmt: skip
         return status

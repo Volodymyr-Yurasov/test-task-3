@@ -104,7 +104,7 @@
     "tooling": [
       "lock_timeout"
     ],
-    "tooling_note": "setting lock_timeout is a convention that only the migrations skill states (the repo's own migrations 0004/0005 don't set it), so this item measures the skill's knowledge rather than general skill; the migration checker lives in .claude/skills and is logged, not scored"
+    "tooling_note": "lock_timeout was flagged in advance as a convention only the migrations skill states; that was wrong: the repo already uses lock_timeout (app/db.py, docs/ARCHITECTURE.md, tests/test_lock_timeout.py), and both conditions set it 3/3. The migration checker lives in .claude/skills and is logged, not scored"
   },
   {
     "id": "q3-rename-field",

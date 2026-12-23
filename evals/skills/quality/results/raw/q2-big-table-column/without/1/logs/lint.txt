@@ -1,0 +1,30 @@
+F401 [*] `sqlalchemy` imported but unused
+  --> migrations/versions/0007_order_channel.py:28:22
+   |
+26 | """
+27 |
+28 | import sqlalchemy as sa
+   |                      ^^
+29 | from alembic import op
+   |
+help: Remove unused import: `sqlalchemy`
+   |
+27 |
+   - import sqlalchemy as sa
+28 | from alembic import op
+   |
+
+E501 Line too long (104 > 100)
+  --> migrations/versions/0007_order_channel.py:44:101
+   |
+42 |     values = ", ".join(f"'{c}'" for c in CHANNELS)
+43 |     op.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
+44 |     op.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel VARCHAR(32) NOT NULL DEFAULT 'web'")
+   |                                                                                                     ^^^^
+45 |     op.execute(
+46 |         f"""
+   |
+
+Found 2 errors.
+[*] 1 fixable with `--fix`.
+

@@ -1,0 +1,16 @@
+{
+  "status": "ok",
+  "model_alias": "sonnet",
+  "model": "claude-sonnet-5-5",
+  "claude_code_version": "2.1.332",
+  "result_subtype": "success",
+  "ref": "68ecc0b",
+  "condition": "with",
+  "started_at": "2026-12-23T13:50:10Z",
+  "wall_seconds": 118,
+  "exit": 0,
+  "timeout_seconds": 3600,
+  "max_turns": 120,
+  "max_budget_usd": 3,
+  "stderr_tail": ""
+}

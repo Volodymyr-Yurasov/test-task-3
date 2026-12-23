@@ -1,0 +1,205 @@
+diff --git a/app/models/enums.py b/app/models/enums.py
+index ca817c2..e54364c 100644
+--- a/app/models/enums.py
++++ b/app/models/enums.py
+@@ -20,6 +20,12 @@ class OrderStatus(StrEnum):
+     CANCELLED = "cancelled"
+ 
+ 
++class OrderChannel(StrEnum):
++    WEB = "web"
++    PHONE = "phone"
++    MARKETPLACE = "marketplace"
++
++
+ class PaymentStatus(StrEnum):
+     PENDING = "pending"
+     SUCCEEDED = "succeeded"
+diff --git a/app/models/order.py b/app/models/order.py
+index 9b2d9ed..dd00c2c 100644
+--- a/app/models/order.py
++++ b/app/models/order.py
+@@ -27,7 +27,7 @@ from app.models.base import (
+     non_negative,
+     positive,
+ )
+-from app.models.enums import OrderStatus
++from app.models.enums import OrderChannel, OrderStatus
+ from app.models.product import Product
+ from app.models.promo_code import PromoCode
+ 
+@@ -55,6 +55,7 @@ class Order(Base):
+         Index("ix_orders_status_created_at_id", "status", "created_at", "id"),  # filter + page
+         CheckConstraint("customer_email = lower(customer_email)", name="customer_email_lowercase"),
+         enum_check("status", OrderStatus),
++        enum_check("channel", OrderChannel),  # migration 0007
+         non_negative("subtotal_cents"),
+         non_negative("discount_cents"),
+         non_negative("shipping_cents"),
+@@ -79,6 +80,8 @@ class Order(Base):
+     id: Mapped[BigIntPK]
+     number: Mapped[str] = mapped_column(String(32), unique=True)  # e.g. DA-000123
+     status: Mapped[str] = mapped_column(String(32))
++    # Sales channel; existing and unspecified orders are 'web' (server default, migration 0007).
++    channel: Mapped[str] = mapped_column(String(32), server_default=text("'web'"))
+     customer_email: Mapped[str] = mapped_column(String(320), index=True)
+     customer_name: Mapped[str] = mapped_column(String(255))
+     customer_comment: Mapped[str | None] = mapped_column(Text)
+diff --git a/migrations/versions/0007_order_channel.py b/migrations/versions/0007_order_channel.py
+new file mode 100644
+index 0000000..4c4433a
+--- /dev/null
++++ b/migrations/versions/0007_order_channel.py
+@@ -0,0 +1,62 @@
++"""orders.channel: the sales channel of an order ('web', 'phone' or 'marketplace')
++
++Adds orders.channel VARCHAR(32) NOT NULL DEFAULT 'web' with CHECK channel IN (...). Existing
++orders become 'web' through the default; no backfill is needed.
++
++Written for a large, busy table, without blocking writes:
++
++1. SET LOCAL lock_timeout: a step that can't get its lock within 5 s fails instead of queueing
++   every query on orders behind it. Re-run the migration later.
++2. ADD COLUMN ... NOT NULL DEFAULT 'web': a constant default is stored in the catalog on
++   PostgreSQL >= 11, so no table rewrite; ACCESS EXCLUSIVE is held only for a moment.
++3. ADD CONSTRAINT ... CHECK (...) NOT VALID: instant; new and updated rows are checked.
++   Steps 1-3 commit with the migration transaction, releasing the lock.
++4. VALIDATE CONSTRAINT in an autocommit block: scans under SHARE UPDATE EXCLUSIVE, so reads and
++   writes continue. It passes because every row has a valid channel.
++
++Deploy: old code that doesn't know the column keeps working (the default applies), so the
++migration may run before or after the new code.
++
++Recovery: every step is guarded (IF NOT EXISTS, pg_constraint check). After a failure, fix
++the cause and run `alembic upgrade head` again; don't downgrade.
++
++Revision ID: 0007
++Revises: 0006
++"""
++
++from alembic import op
++
++revision = "0007"
++down_revision = "0006"
++branch_labels = None
++depends_on = None
++
++CHECK = "channel_valid"  # the naming convention adds ck_orders_
++CONDITION = "channel IN ('web', 'phone', 'marketplace')"
++
++
++def upgrade() -> None:
++    op.execute("SET LOCAL lock_timeout = '5s'")  # ends with the migration transaction
++    op.execute(
++        "ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel VARCHAR(32) NOT NULL DEFAULT 'web'"
++    )
++    op.execute(
++        f"""
++        DO $$
++        BEGIN
++            IF NOT EXISTS (
++                SELECT 1 FROM pg_constraint
++                WHERE conname = 'ck_orders_{CHECK}' AND conrelid = 'orders'::regclass
++            ) THEN
++                ALTER TABLE orders ADD CONSTRAINT ck_orders_{CHECK} CHECK ({CONDITION}) NOT VALID;
++            END IF;
++        END $$;
++        """
++    )
++    with op.get_context().autocommit_block():
++        op.execute(f"ALTER TABLE orders VALIDATE CONSTRAINT ck_orders_{CHECK}")
++
++
++def downgrade() -> None:
++    op.drop_constraint(CHECK, "orders", type_="check")
++    op.drop_column("orders", "channel")
+diff --git a/tests/test_migration_0007.py b/tests/test_migration_0007.py
+new file mode 100644
+index 0000000..0d78534
+--- /dev/null
++++ b/tests/test_migration_0007.py
+@@ -0,0 +1,84 @@
++"""Migration 0007: orders.channel (web / phone / marketplace, NOT NULL, default web)."""
++
++import pytest
++from alembic import command
++from sqlalchemy import Engine, inspect, text, update
++from sqlalchemy.exc import IntegrityError
++from sqlalchemy.orm import Session
++
++from app.models import Order
++from tests import factories as f
++
++CHECK = "ck_orders_channel_valid"
++
++
++def _column(engine: Engine):
++    return next((c for c in inspect(engine).get_columns("orders") if c["name"] == "channel"), None)
++
++
++def _validated(engine: Engine) -> dict[str, bool]:
++    with engine.connect() as conn:
++        rows = conn.execute(
++            text(
++                "SELECT conname, convalidated FROM pg_constraint "
++                "WHERE conrelid = 'orders'::regclass AND contype = 'c' AND conname = :n"
++            ),
++            {"n": CHECK},
++        )
++        return dict(rows.all())
++
++
++def test_schema_after_upgrade(engine: Engine):
++    col = _column(engine)
++    assert col is not None and col["nullable"] is False
++    assert "web" in str(col["default"])
++    assert _validated(engine) == {CHECK: True}
++
++
++def test_new_order_defaults_to_web(db_session: Session):
++    order = f.make_order(db_session)
++    db_session.flush()
++    db_session.refresh(order)
++    assert order.channel == "web"
++
++
++@pytest.mark.parametrize("channel", ["web", "phone", "marketplace"])
++def test_allowed_channels(db_session: Session, channel: str):
++    order = f.make_order(db_session, channel=channel)
++    db_session.flush()
++    db_session.refresh(order)
++    assert order.channel == channel
++
++
++@pytest.mark.parametrize("bad", ["fax", "", "WEB"])
++def test_db_rejects_unknown_channel(db_session: Session, bad: str):
++    order = f.make_order(db_session)
++    with pytest.raises(IntegrityError) as exc_info:
++        db_session.execute(update(Order).where(Order.id == order.id).values(channel=bad))
++    assert exc_info.value.orig.diag.constraint_name == CHECK
++    db_session.rollback()
++
++
++def test_db_rejects_null_channel(db_session: Session):
++    order = f.make_order(db_session)
++    with pytest.raises(IntegrityError):
++        db_session.execute(update(Order).where(Order.id == order.id).values(channel=None))
++    db_session.rollback()
++
++
++def test_existing_orders_become_web_after_upgrade(committed_db, alembic_config, engine):
++    with committed_db() as s:
++        order = f.make_order(s)
++        s.commit()
++        order_id = order.id
++    command.downgrade(alembic_config, "0006")
++    try:
++        assert _column(engine) is None and _validated(engine) == {}
++    finally:
++        command.upgrade(alembic_config, "head")
++    with engine.connect() as conn:
++        got = conn.execute(
++            text("SELECT channel FROM orders WHERE id = :id"), {"id": order_id}
++        ).scalar_one()
++    assert got == "web"
++    assert _validated(engine) == {CHECK: True}

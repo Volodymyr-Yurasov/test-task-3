@@ -1,0 +1,373 @@
+diff --git a/app/api/v1/reports.py b/app/api/v1/reports.py
+index ee8d1e8..6206c08 100644
+--- a/app/api/v1/reports.py
++++ b/app/api/v1/reports.py
+@@ -11,7 +11,13 @@ from app.auth import CurrentUser, RequestContext, get_request_context, require_r
+ from app.db import get_db
+ from app.models.enums import AuditSource, UserRole
+ from app.schemas.orders import DB_INT_MAX
+-from app.schemas.reports import AuditList, OrderHistory, ReceiptResendOut, SalesReport
++from app.schemas.reports import (
++    AuditList,
++    OrderHistory,
++    ReceiptResendOut,
++    SalesReport,
++    SupportAgentsReport,
++)
+ from app.schemas.types import DbSafeStr
+ from app.services import audit_queries, receipts, reports
+ 
+@@ -53,6 +59,24 @@ def sales_report(
+     return reports.sales_report(db, date_from, date_to)
+ 
+ 
++@router.get(
++    "/reports/support-agents",
++    response_model=SupportAgentsReport,
++    tags=["reports"],
++    dependencies=[AnalystOrManager],
++    responses={422: {"description": "invalid_date_range"}},
++)
++def support_agents_report(
++    db: DB,
++    date_from: Annotated[date, DateQuery],
++    date_to: Annotated[date, DateQuery],
++):
++    """Refunds created per support user for inclusive UTC days (at most 92): count and total
++    amount in cents of succeeded refunds by refund date; support users with none show 0.
++    Analyst, manager. 422 invalid_date_range."""
++    return reports.support_agents_report(db, date_from, date_to)
++
++
+ @router.get("/audit-log", response_model=AuditList, tags=["audit"], dependencies=[AnalystOrManager])
+ def audit_log(
+     db: DB,
+diff --git a/app/schemas/reports.py b/app/schemas/reports.py
+index 8b42421..fe68345 100644
+--- a/app/schemas/reports.py
++++ b/app/schemas/reports.py
+@@ -49,6 +49,19 @@ class SalesReport(BaseModel):
+     promo_usage: list[PromoUsage]
+ 
+ 
++class SupportAgentRow(BaseModel):
++    user_id: int
++    full_name: str
++    refunds_count: int
++    refunds_cents: int
++
++
++class SupportAgentsReport(BaseModel):
++    period: dict[str, str]
++    currency: str
++    agents: list[SupportAgentRow]
++
++
+ class AuditEntry(BaseModel):
+     id: int
+     created_at: datetime
+diff --git a/app/services/reports.py b/app/services/reports.py
+index 6636331..d0ebce7 100644
+--- a/app/services/reports.py
++++ b/app/services/reports.py
+@@ -11,11 +11,12 @@ from sqlalchemy.orm import Session
+ from sqlalchemy.types import Date
+ 
+ from app.errors import APIError
+-from app.models import Order, OrderItem, PromoCode, Refund
+-from app.models.enums import CURRENCY_EUR, RefundStatus
++from app.models import Order, OrderItem, PromoCode, Refund, User
++from app.models.enums import CURRENCY_EUR, RefundStatus, UserRole
+ from app.services.orders import _day_start
+ 
+ MAX_RANGE_DAYS = 366
++MAX_AGENT_RANGE_DAYS = 92
+ TOP_PRODUCTS = 5
+ TOP_PROMOS = 10
+ 
+@@ -130,3 +131,37 @@ def sales_report(db: Session, date_from: date, date_to: date) -> dict[str, Any]:
+         "top_products": top_products,
+         "promo_usage": promo_usage,
+     }
++
++
++def support_agents_report(db: Session, date_from: date, date_to: date) -> dict[str, Any]:
++    """Succeeded refunds per support user, by the refund's created_at (UTC days)."""
++    if date_from > date_to or (date_to - date_from).days + 1 > MAX_AGENT_RANGE_DAYS:
++        raise APIError(
++            422,
++            "invalid_date_range",
++            f"date_from must be on or before date_to, at most {MAX_AGENT_RANGE_DAYS} days apart.",
++            hint="Both dates are inclusive whole UTC days; split longer periods.",
++            details={"date_from": date_from.isoformat(), "date_to": date_to.isoformat()},
++        )
++    start, end = _day_start(date_from), _day_start(date_to + timedelta(days=1))
++    in_range = (
++        (Refund.created_at >= start)
++        & (Refund.created_at < end)
++        & (Refund.status == RefundStatus.SUCCEEDED)
++    )
++    total = func.coalesce(func.sum(Refund.amount_cents), 0)
++    rows = db.execute(
++        select(User.id, User.full_name, func.count(Refund.id), total)
++        .outerjoin(Refund, (Refund.created_by_user_id == User.id) & in_range)
++        .where(User.role == UserRole.SUPPORT)
++        .group_by(User.id, User.full_name)
++        .order_by(desc(total), User.id)
++    )
++    return {
++        "period": {"date_from": date_from.isoformat(), "date_to": date_to.isoformat()},
++        "currency": CURRENCY_EUR,
++        "agents": [
++            {"user_id": uid, "full_name": name, "refunds_count": int(n), "refunds_cents": int(c)}
++            for uid, name, n, c in rows
++        ],
++    }
+diff --git a/docs/PLAN.md b/docs/PLAN.md
+index e283084..0b22eaa 100644
+--- a/docs/PLAN.md
++++ b/docs/PLAN.md
+@@ -88,6 +88,7 @@ Discount and VAT are allocated to lines (largest-remainder) so item refunds have
+ | `GET /promo-codes` | ✅ | ✅ | ✅ |
+ | `POST /promo-codes` | ❌ | ❌ | ✅ |
+ | `GET /reports/sales` | ✅ | ❌ | ✅ |
++| `GET /reports/support-agents` | ✅ | ❌ | ✅ |
+ | `GET /audit-log` | ✅ | ❌ | ✅ |
+ 
+ Enforced by `tests/test_permissions_matrix.py`: every operation × role, plus a check that
+diff --git a/docs/openapi.json b/docs/openapi.json
+index 242f9cc..aeb1389 100644
+--- a/docs/openapi.json
++++ b/docs/openapi.json
+@@ -1706,6 +1706,63 @@
+         "title": "SalesReport",
+         "type": "object"
+       },
++      "SupportAgentRow": {
++        "properties": {
++          "full_name": {
++            "title": "Full Name",
++            "type": "string"
++          },
++          "refunds_cents": {
++            "title": "Refunds Cents",
++            "type": "integer"
++          },
++          "refunds_count": {
++            "title": "Refunds Count",
++            "type": "integer"
++          },
++          "user_id": {
++            "title": "User Id",
++            "type": "integer"
++          }
++        },
++        "required": [
++          "user_id",
++          "full_name",
++          "refunds_count",
++          "refunds_cents"
++        ],
++        "title": "SupportAgentRow",
++        "type": "object"
++      },
++      "SupportAgentsReport": {
++        "properties": {
++          "agents": {
++            "items": {
++              "$ref": "#/components/schemas/SupportAgentRow"
++            },
++            "title": "Agents",
++            "type": "array"
++          },
++          "currency": {
++            "title": "Currency",
++            "type": "string"
++          },
++          "period": {
++            "additionalProperties": {
++              "type": "string"
++            },
++            "title": "Period",
++            "type": "object"
++          }
++        },
++        "required": [
++          "period",
++          "currency",
++          "agents"
++        ],
++        "title": "SupportAgentsReport",
++        "type": "object"
++      },
+       "TopProduct": {
+         "properties": {
+           "line_total_cents": {
+@@ -3059,6 +3116,66 @@
+         ]
+       }
+     },
++    "/api/v1/reports/support-agents": {
++      "get": {
++        "description": "Refunds created per support user for inclusive UTC days (at most 92): count and total\namount in cents of succeeded refunds by refund date; support users with none show 0.\nAnalyst, manager. 422 invalid_date_range.",
++        "operationId": "support_agents_report_api_v1_reports_support_agents_get",
++        "parameters": [
++          {
++            "description": "Inclusive UTC day, 2000-01-01..2100-12-31",
++            "in": "query",
++            "name": "date_from",
++            "required": true,
++            "schema": {
++              "description": "Inclusive UTC day, 2000-01-01..2100-12-31",
++              "format": "date",
++              "title": "Date From",
++              "type": "string"
++            }
++          },
++          {
++            "description": "Inclusive UTC day, 2000-01-01..2100-12-31",
++            "in": "query",
++            "name": "date_to",
++            "required": true,
++            "schema": {
++              "description": "Inclusive UTC day, 2000-01-01..2100-12-31",
++              "format": "date",
++              "title": "Date To",
++              "type": "string"
++            }
++          }
++        ],
++        "responses": {
++          "200": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/SupportAgentsReport"
++                }
++              }
++            },
++            "description": "Successful Response"
++          },
++          "422": {
++            "description": "invalid_date_range"
++          }
++        },
++        "security": [
++          {
++            "HTTPBearer": []
++          }
++        ],
++        "summary": "Support Agents Report",
++        "tags": [
++          "reports"
++        ],
++        "x-deskapi-roles": [
++          "analyst",
++          "manager"
++        ]
++      }
++    },
+     "/api/v1/reservations": {
+       "get": {
+         "description": "Reservations, newest first, keyset-paginated. Any role.",
+diff --git a/tests/test_permissions_matrix.py b/tests/test_permissions_matrix.py
+index 9102e2d..9a48bc4 100644
+--- a/tests/test_permissions_matrix.py
++++ b/tests/test_permissions_matrix.py
+@@ -102,6 +102,13 @@ MATRIX = [
+     Call(
+         "GET", "/api/v1/reports/sales", INSIGHT, 200, _static("/api/v1/reports/sales", params=SALES)
+     ),
++    Call(
++        "GET",
++        "/api/v1/reports/support-agents",
++        INSIGHT,
++        200,
++        _static("/api/v1/reports/support-agents", params=SALES),
++    ),
+     Call("GET", "/api/v1/audit-log", INSIGHT, 200, _static("/api/v1/audit-log")),
+ ]
+ 
+diff --git a/tests/test_reports_api.py b/tests/test_reports_api.py
+index 015d5cb..a55887c 100644
+--- a/tests/test_reports_api.py
++++ b/tests/test_reports_api.py
+@@ -142,3 +142,78 @@ def test_paid_at_uses_the_db_clock(as_support, db_session):
+     db_now = db_session.scalar(select(func.now()))  # transaction start in the test session
+     db_session.refresh(order)
+     assert order.paid_at == db_now
++
++
++# --- GET /reports/support-agents ---------------------------------------------------------------
++
++AGENTS = "/api/v1/reports/support-agents"
++
++
++def agents(client, date_from="2026-03-01", date_to="2026-03-02"):
++    return client.get(AGENTS, params={"date_from": date_from, "date_to": date_to})
++
++
++def test_support_agents_report(as_analyst, db_session):
++    from app.models.enums import RefundStatus, UserRole
++
++    ann = f.make_user(db_session, role=UserRole.SUPPORT, full_name="Ann")
++    bob = f.make_user(db_session, role=UserRole.SUPPORT, full_name="Bob")
++    idle = f.make_user(db_session, role=UserRole.SUPPORT, full_name="Idle")
++    boss = f.make_user(db_session, role=UserRole.MANAGER, full_name="Boss")
++    order = f.make_paid_order(db_session, items=[(f.make_product(db_session), 5)])
++    pay = order.payments[0]
++
++    def refund(user, cents, when, **kw):
++        r = f.make_refund(db_session, payment=pay, created_by=user, amount_cents=cents, **kw)
++        r.created_at = when
++        db_session.flush()
++
++    refund(ann, 100, DAY1)
++    refund(ann, 250, DAY2)
++    refund(bob, 400, DAY1)
++    refund(ann, 999, OUTSIDE)  # outside the period
++    refund(bob, 777, DAY1, status=RefundStatus.FAILED)  # not succeeded
++    refund(boss, 50, DAY1)  # not a support user
++
++    resp = agents(as_analyst)
++    assert resp.status_code == 200, resp.text
++    body = resp.json()
++    assert set(body) == {"period", "currency", "agents"}
++    assert body["period"] == {"date_from": "2026-03-01", "date_to": "2026-03-02"}
++    assert body["currency"] == "EUR"
++    mine = {a["user_id"]: a for a in body["agents"]}
++    assert set(mine) >= {ann.id, bob.id, idle.id} and boss.id not in mine
++    assert mine[ann.id] == {
++        "user_id": ann.id,
++        "full_name": "Ann",
++        "refunds_count": 2,
++        "refunds_cents": 350,
++    }
++    assert (mine[bob.id]["refunds_count"], mine[bob.id]["refunds_cents"]) == (1, 400)
++    assert (mine[idle.id]["refunds_count"], mine[idle.id]["refunds_cents"]) == (0, 0)
++    ids = [a["user_id"] for a in body["agents"]]
++    assert ids.index(bob.id) < ids.index(ann.id) < ids.index(idle.id)  # by amount desc
++
++
++def test_support_agents_manager_allowed(as_manager):
++    assert agents(as_manager).status_code == 200
++
++
++def test_support_agents_support_forbidden(as_support):
++    resp = agents(as_support)
++    assert resp.status_code == 403
++    assert resp.json()["error"]["code"] == "forbidden"
++
++
++def test_support_agents_range_limits(as_analyst):
++    assert agents(as_analyst, "2026-03-01", "2026-05-31").status_code == 200  # 92 days
++    for lo, hi in [("2026-03-01", "2026-06-01"), ("2026-03-02", "2026-03-01")]:
++        resp = agents(as_analyst, lo, hi)
++        assert resp.status_code == 422
++        assert resp.json()["error"]["code"] == "invalid_date_range"
++
++
++def test_support_agents_dates_required(as_analyst):
++    assert as_analyst.get(AGENTS).status_code == 422
++    assert as_analyst.get(AGENTS, params={"date_from": "2026-03-01"}).status_code == 422
++    assert as_analyst.get(AGENTS, params={"date_to": "2026-03-01"}).status_code == 422

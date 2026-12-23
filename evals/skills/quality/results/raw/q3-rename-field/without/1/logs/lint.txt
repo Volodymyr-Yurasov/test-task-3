@@ -1,0 +1,13 @@
+E501 Line too long (110 > 100)
+   --> tests/test_orders_api.py:415:101
+    |
+413 |     ]
+414 |     assert set(body) == {
+415 |         "id", "number", "status", "customer_email", "customer_full_name", "customer_name", "customer_comment",
+    |                                                                                                     ^^^^^^^^^^
+416 |         "promo_code", "subtotal_cents", "discount_cents", "shipping_cents", "shipping_tax_cents",
+417 |         "tax_cents", "total_cents", "refunded_cents", "currency", "created_at", "paid_at",
+    |
+
+Found 1 error.
+

@@ -1,0 +1,4 @@
+A170 error: docs/API_CHANGES.md: breaking change not recorded in docs/API_CHANGES.md: A131 POST /api/v1/orders body .customer_name; A132 POST /api/v1/orders body .customer_full_name
+    fix: Fix it, or record it: `api_contract.py snapshot --accept-breaking "why"`.
+api_contract: 1 error(s), 0 warning(s), 0 info
+

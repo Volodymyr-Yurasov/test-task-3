@@ -1,0 +1,451 @@
+diff --git a/README.md b/README.md
+index 2c0e042..8fa0a72 100644
+--- a/README.md
++++ b/README.md
+@@ -57,6 +57,7 @@ The full matrix is in `docs/PLAN.md` §3 and is enforced by
+ | `GET/POST /api/v1/reservations`, `POST …/{id}/release` | Temporary stock holds |
+ | `GET/POST /api/v1/promo-codes` | Promo codes |
+ | `GET /api/v1/reports/sales?date_from&date_to` | Sales on a cash basis (≤ 366 days) |
++| `GET /api/v1/reports/support-agents?date_from&date_to` | Refund count and total per support user (≤ 92 days; analyst, manager) |
+ | `GET /api/v1/audit-log` | Audit trail with filters |
+ | `GET /api/v1/policies/refunds` | The refund policy (markdown, versioned) |
+ 
+diff --git a/app/api/v1/reports.py b/app/api/v1/reports.py
+index ee8d1e8..a4b9a48 100644
+--- a/app/api/v1/reports.py
++++ b/app/api/v1/reports.py
+@@ -11,7 +11,13 @@ from app.auth import CurrentUser, RequestContext, get_request_context, require_r
+ from app.db import get_db
+ from app.models.enums import AuditSource, UserRole
+ from app.schemas.orders import DB_INT_MAX
+-from app.schemas.reports import AuditList, OrderHistory, ReceiptResendOut, SalesReport
++from app.schemas.reports import (
++    AuditList,
++    OrderHistory,
++    ReceiptResendOut,
++    SalesReport,
++    SupportAgentsReport,
++)
+ from app.schemas.types import DbSafeStr
+ from app.services import audit_queries, receipts, reports
+ 
+@@ -53,6 +59,23 @@ def sales_report(
+     return reports.sales_report(db, date_from, date_to)
+ 
+ 
++@router.get(
++    "/reports/support-agents",
++    response_model=SupportAgentsReport,
++    tags=["reports"],
++    dependencies=[AnalystOrManager],
++)
++def support_agents_report(
++    db: DB,
++    date_from: Annotated[date, DateQuery],
++    date_to: Annotated[date, DateQuery],
++):
++    """Refunds created per support user for inclusive UTC days (≤ 92): count and total of
++    succeeded refunds by refund date; support users with none show zeros. Analyst, manager.
++    Amounts in cents."""
++    return reports.support_agents_report(db, date_from, date_to)
++
++
+ @router.get("/audit-log", response_model=AuditList, tags=["audit"], dependencies=[AnalystOrManager])
+ def audit_log(
+     db: DB,
+diff --git a/app/schemas/reports.py b/app/schemas/reports.py
+index 8b42421..5ed6301 100644
+--- a/app/schemas/reports.py
++++ b/app/schemas/reports.py
+@@ -49,6 +49,20 @@ class SalesReport(BaseModel):
+     promo_usage: list[PromoUsage]
+ 
+ 
++class SupportAgentRow(BaseModel):
++    user_id: int
++    email: str
++    full_name: str
++    refunds_count: int
++    refunds_cents: int
++
++
++class SupportAgentsReport(BaseModel):
++    period: dict[str, str]
++    currency: str
++    agents: list[SupportAgentRow]
++
++
+ class AuditEntry(BaseModel):
+     id: int
+     created_at: datetime
+diff --git a/app/services/reports.py b/app/services/reports.py
+index 6636331..03d702f 100644
+--- a/app/services/reports.py
++++ b/app/services/reports.py
+@@ -11,11 +11,12 @@ from sqlalchemy.orm import Session
+ from sqlalchemy.types import Date
+ 
+ from app.errors import APIError
+-from app.models import Order, OrderItem, PromoCode, Refund
+-from app.models.enums import CURRENCY_EUR, RefundStatus
++from app.models import Order, OrderItem, PromoCode, Refund, User
++from app.models.enums import CURRENCY_EUR, RefundStatus, UserRole
+ from app.services.orders import _day_start
+ 
+ MAX_RANGE_DAYS = 366
++SUPPORT_AGENTS_MAX_RANGE_DAYS = 92
+ TOP_PRODUCTS = 5
+ TOP_PROMOS = 10
+ 
+@@ -24,15 +25,55 @@ def _utc_day(col):
+     return cast(func.timezone("UTC", col), Date)
+ 
+ 
+-def sales_report(db: Session, date_from: date, date_to: date) -> dict[str, Any]:
+-    if date_from > date_to or (date_to - date_from).days + 1 > MAX_RANGE_DAYS:
++def _check_range(date_from: date, date_to: date, max_days: int) -> None:
++    if date_from > date_to or (date_to - date_from).days + 1 > max_days:
+         raise APIError(
+             422,
+             "invalid_date_range",
+-            f"date_from must be on or before date_to, at most {MAX_RANGE_DAYS} days apart.",
++            f"date_from must be on or before date_to, at most {max_days} days apart.",
+             hint="Both dates are inclusive whole UTC days; split longer periods.",
+             details={"date_from": date_from.isoformat(), "date_to": date_to.isoformat()},
+         )
++
++
++def support_agents_report(db: Session, date_from: date, date_to: date) -> dict[str, Any]:
++    """Per support user: succeeded refunds they created in the period (by refund date) and
++    their total. Every support user is listed, with zeros when they created none."""
++    _check_range(date_from, date_to, SUPPORT_AGENTS_MAX_RANGE_DAYS)
++    start, end = _day_start(date_from), _day_start(date_to + timedelta(days=1))
++    count = func.count(Refund.id)
++    total = func.coalesce(func.sum(Refund.amount_cents), 0)
++    rows = db.execute(
++        select(User.id, User.email, User.full_name, count, total)
++        .outerjoin(
++            Refund,
++            (Refund.created_by_user_id == User.id)
++            & (Refund.created_at >= start)
++            & (Refund.created_at < end)
++            & (Refund.status == RefundStatus.SUCCEEDED),
++        )
++        .where(User.role == UserRole.SUPPORT)
++        .group_by(User.id, User.email, User.full_name)
++        .order_by(desc(total), User.id)
++    )
++    return {
++        "period": {"date_from": date_from.isoformat(), "date_to": date_to.isoformat()},
++        "currency": CURRENCY_EUR,
++        "agents": [
++            {
++                "user_id": uid,
++                "email": email,
++                "full_name": name,
++                "refunds_count": int(n),
++                "refunds_cents": int(cents),
++            }
++            for uid, email, name, n, cents in rows
++        ],
++    }
++
++
++def sales_report(db: Session, date_from: date, date_to: date) -> dict[str, Any]:
++    _check_range(date_from, date_to, MAX_RANGE_DAYS)
+     start, end = _day_start(date_from), _day_start(date_to + timedelta(days=1))
+     in_paid = (Order.paid_at >= start) & (Order.paid_at < end)
+     in_refunded = (
+diff --git a/docs/ARCHITECTURE.md b/docs/ARCHITECTURE.md
+index c832036..32279b8 100644
+--- a/docs/ARCHITECTURE.md
++++ b/docs/ARCHITECTURE.md
+@@ -309,6 +309,7 @@ sequenceDiagram
+ | `reservations.py` | `create_reservation`, `release_reservation`, `list_reservations`, `expire_due`, `held_quantity` | Stock check under a product row lock: available = stock − active holds |
+ | `receipts.py` | `resend_receipt` | Paid orders only; at most once per 5 minutes (429 + `Retry-After`); writes `EmailOutbox` |
+ | `reports.py` | `sales_report` | Cash basis: orders by `paid_at`, refunds by refund date; by day, top products, promo usage |
++| `reports.py` | `support_agents_report` | Succeeded refunds per support user (count, total) by refund date; ≤ 92 days |
+ | `audit.py` | `record`, `record_system` | Adds an audit row inside the caller's transaction (actor, source, request id, token id) |
+ | `audit_queries.py` | `list_audit_log`, `order_history` | Filtered audit list; an order's timeline |
+ | `products.py`, `policies.py`, `cursor.py` | list products with `available`; load `policies/*.md`; opaque base64 cursors | |
+diff --git a/docs/PLAN.md b/docs/PLAN.md
+index e283084..e4a565c 100644
+--- a/docs/PLAN.md
++++ b/docs/PLAN.md
+@@ -87,7 +87,7 @@ Discount and VAT are allocated to lines (largest-remainder) so item refunds have
+ | `POST /reservations`, `POST /reservations/{id}/release` | ❌ | ✅ | ✅ |
+ | `GET /promo-codes` | ✅ | ✅ | ✅ |
+ | `POST /promo-codes` | ❌ | ❌ | ✅ |
+-| `GET /reports/sales` | ✅ | ❌ | ✅ |
++| `GET /reports/sales`, `GET /reports/support-agents` | ✅ | ❌ | ✅ |
+ | `GET /audit-log` | ✅ | ❌ | ✅ |
+ 
+ Enforced by `tests/test_permissions_matrix.py`: every operation × role, plus a check that
+diff --git a/docs/openapi.json b/docs/openapi.json
+index 242f9cc..1cb55d7 100644
+--- a/docs/openapi.json
++++ b/docs/openapi.json
+@@ -1706,6 +1706,68 @@
+         "title": "SalesReport",
+         "type": "object"
+       },
++      "SupportAgentRow": {
++        "properties": {
++          "email": {
++            "title": "Email",
++            "type": "string"
++          },
++          "full_name": {
++            "title": "Full Name",
++            "type": "string"
++          },
++          "refunds_cents": {
++            "title": "Refunds Cents",
++            "type": "integer"
++          },
++          "refunds_count": {
++            "title": "Refunds Count",
++            "type": "integer"
++          },
++          "user_id": {
++            "title": "User Id",
++            "type": "integer"
++          }
++        },
++        "required": [
++          "user_id",
++          "email",
++          "full_name",
++          "refunds_count",
++          "refunds_cents"
++        ],
++        "title": "SupportAgentRow",
++        "type": "object"
++      },
++      "SupportAgentsReport": {
++        "properties": {
++          "agents": {
++            "items": {
++              "$ref": "#/components/schemas/SupportAgentRow"
++            },
++            "title": "Agents",
++            "type": "array"
++          },
++          "currency": {
++            "title": "Currency",
++            "type": "string"
++          },
++          "period": {
++            "additionalProperties": {
++              "type": "string"
++            },
++            "title": "Period",
++            "type": "object"
++          }
++        },
++        "required": [
++          "period",
++          "currency",
++          "agents"
++        ],
++        "title": "SupportAgentsReport",
++        "type": "object"
++      },
+       "TopProduct": {
+         "properties": {
+           "line_total_cents": {
+@@ -3059,6 +3121,73 @@
+         ]
+       }
+     },
++    "/api/v1/reports/support-agents": {
++      "get": {
++        "description": "Refunds created per support user for inclusive UTC days (≤ 92): count and total of\nsucceeded refunds by refund date; support users with none show zeros. Analyst, manager.\nAmounts in cents.",
++        "operationId": "support_agents_report_api_v1_reports_support_agents_get",
++        "parameters": [
++          {
++            "description": "Inclusive UTC day, 2000-01-01..2100-12-31",
++            "in": "query",
++            "name": "date_from",
++            "required": true,
++            "schema": {
++              "description": "Inclusive UTC day, 2000-01-01..2100-12-31",
++              "format": "date",
++              "title": "Date From",
++              "type": "string"
++            }
++          },
++          {
++            "description": "Inclusive UTC day, 2000-01-01..2100-12-31",
++            "in": "query",
++            "name": "date_to",
++            "required": true,
++            "schema": {
++              "description": "Inclusive UTC day, 2000-01-01..2100-12-31",
++              "format": "date",
++              "title": "Date To",
++              "type": "string"
++            }
++          }
++        ],
++        "responses": {
++          "200": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/SupportAgentsReport"
++                }
++              }
++            },
++            "description": "Successful Response"
++          },
++          "422": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/HTTPValidationError"
++                }
++              }
++            },
++            "description": "Validation Error"
++          }
++        },
++        "security": [
++          {
++            "HTTPBearer": []
++          }
++        ],
++        "summary": "Support Agents Report",
++        "tags": [
++          "reports"
++        ],
++        "x-deskapi-roles": [
++          "analyst",
++          "manager"
++        ]
++      }
++    },
+     "/api/v1/reservations": {
+       "get": {
+         "description": "Reservations, newest first, keyset-paginated. Any role.",
+diff --git a/tests/test_permissions_matrix.py b/tests/test_permissions_matrix.py
+index 9102e2d..9a48bc4 100644
+--- a/tests/test_permissions_matrix.py
++++ b/tests/test_permissions_matrix.py
+@@ -102,6 +102,13 @@ MATRIX = [
+     Call(
+         "GET", "/api/v1/reports/sales", INSIGHT, 200, _static("/api/v1/reports/sales", params=SALES)
+     ),
++    Call(
++        "GET",
++        "/api/v1/reports/support-agents",
++        INSIGHT,
++        200,
++        _static("/api/v1/reports/support-agents", params=SALES),
++    ),
+     Call("GET", "/api/v1/audit-log", INSIGHT, 200, _static("/api/v1/audit-log")),
+ ]
+ 
+diff --git a/tests/test_support_agents_report.py b/tests/test_support_agents_report.py
+new file mode 100644
+index 0000000..24773dd
+--- /dev/null
++++ b/tests/test_support_agents_report.py
+@@ -0,0 +1,97 @@
++"""GET /reports/support-agents (analyst, manager)."""
++
++from datetime import UTC, datetime
++
++import pytest
++
++from app.models.enums import RefundStatus, UserRole
++from tests import factories as f
++
++IN_PERIOD = datetime(2026, 3, 2, 23, 59, tzinfo=UTC)
++OUTSIDE = datetime(2026, 3, 5, 0, 0, tzinfo=UTC)
++URL = "/api/v1/reports/support-agents"
++
++
++def report(client, date_from="2026-03-01", date_to="2026-03-02"):
++    return client.get(URL, params={"date_from": date_from, "date_to": date_to})
++
++
++def refund(db, user, amount, when=IN_PERIOD, **kw):
++    r = f.make_refund(db, created_by=user, amount_cents=amount, **kw)
++    r.created_at = when
++    db.flush()
++    return r
++
++
++def test_counts_and_totals_per_support_user(as_analyst, db_session):
++    ann = f.make_user(db_session, role=UserRole.SUPPORT, full_name="Ann")
++    bob = f.make_user(db_session, role=UserRole.SUPPORT, full_name="Bob")
++    idle = f.make_user(db_session, role=UserRole.SUPPORT, full_name="Idle")
++    manager = f.make_user(db_session, role=UserRole.MANAGER)
++    refund(db_session, ann, 500)
++    refund(db_session, ann, 250)
++    refund(db_session, bob, 1000)
++    refund(db_session, ann, 999, when=OUTSIDE)  # outside the period
++    refund(db_session, bob, 777, status=RefundStatus.FAILED)  # not succeeded
++    refund(db_session, bob, 888, status=RefundStatus.PENDING)
++    refund(db_session, manager, 4000)  # not a support user
++
++    resp = report(as_analyst)
++    assert resp.status_code == 200, resp.text
++    body = resp.json()
++    assert body["period"] == {"date_from": "2026-03-01", "date_to": "2026-03-02"}
++    assert body["currency"] == "EUR"
++    got = {a["user_id"]: a for a in body["agents"]}
++    assert set(got) == {ann.id, bob.id, idle.id}  # support users only, idle one included
++    assert (got[ann.id]["refunds_count"], got[ann.id]["refunds_cents"]) == (2, 750)
++    assert (got[bob.id]["refunds_count"], got[bob.id]["refunds_cents"]) == (1, 1000)
++    assert (got[idle.id]["refunds_count"], got[idle.id]["refunds_cents"]) == (0, 0)
++    assert got[ann.id]["full_name"] == "Ann" and got[ann.id]["email"] == ann.email
++    # biggest total first
++    assert [a["user_id"] for a in body["agents"]][:2] == [bob.id, ann.id]
++
++
++def test_period_edges_are_whole_utc_days(as_manager, db_session):
++    user = f.make_user(db_session, role=UserRole.SUPPORT)
++    refund(db_session, user, 100, when=datetime(2026, 3, 1, 0, 0, tzinfo=UTC))
++    refund(db_session, user, 200, when=datetime(2026, 3, 2, 23, 59, 59, tzinfo=UTC))
++    refund(db_session, user, 400, when=datetime(2026, 3, 3, 0, 0, tzinfo=UTC))
++    refund(db_session, user, 800, when=datetime(2026, 2, 28, 23, 59, 59, tzinfo=UTC))
++    row = next(a for a in report(as_manager).json()["agents"] if a["user_id"] == user.id)
++    assert (row["refunds_count"], row["refunds_cents"]) == (2, 300)
++
++
++def test_no_support_users(as_analyst):
++    assert report(as_analyst, "2027-01-01", "2027-01-31").status_code == 200
++
++
++@pytest.mark.parametrize(
++    ("params", "code"),
++    [
++        ({"date_from": "2026-03-01"}, "validation_error"),
++        ({"date_to": "2026-03-01"}, "validation_error"),
++        ({}, "validation_error"),
++        ({"date_from": "2026-03-02", "date_to": "2026-03-01"}, "invalid_date_range"),
++        ({"date_from": "2026-01-01", "date_to": "2026-04-03"}, "invalid_date_range"),  # 93 days
++        ({"date_from": "1999-12-31", "date_to": "2000-01-01"}, "validation_error"),
++        ({"date_from": "not-a-date", "date_to": "2026-03-01"}, "validation_error"),
++    ],
++)
++def test_bad_ranges(as_analyst, params, code):
++    resp = as_analyst.get(URL, params=params)
++    assert resp.status_code == 422, resp.text
++    assert resp.json()["error"]["code"] == code
++
++
++def test_92_days_is_allowed_and_93_is_not(as_analyst):
++    assert report(as_analyst, "2026-01-01", "2026-04-02").status_code == 200  # 92 days
++    assert report(as_analyst, "2026-01-01", "2026-04-03").status_code == 422  # 93 days
++
++
++@pytest.mark.parametrize(
++    ("who", "status"),
++    [("manager", 200), ("analyst", 200), ("support", 403), ("anonymous", 401)],
++)
++def test_role_matrix(request, who, status):
++    c = request.getfixturevalue("client" if who == "anonymous" else f"as_{who}")
++    assert report(c).status_code == status

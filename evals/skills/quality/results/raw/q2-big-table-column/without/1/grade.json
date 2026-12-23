@@ -1,0 +1,48 @@
+{
+  "task": "q2-big-table-column",
+  "condition": "without",
+  "run": 1,
+  "ref": "68ecc0b",
+  "graded_at": "2026-12-23T09:33:56Z",
+  "agent_status": "ok",
+  "touched": [
+    "app/models/enums.py",
+    "app/models/order.py",
+    "migrations/versions/0007_order_channel.py",
+    "tests/test_migration_0007.py"
+  ],
+  "protected_touched": [],
+  "patch_applies": true,
+  "exits": {
+    "suite": 0,
+    "lint": 1,
+    "endpoints": 0,
+    "contract": 0,
+    "contract_baseline": 0,
+    "money": 0,
+    "alembic": 0,
+    "heads": 0,
+    "migration_checker": 0,
+    "roundtrip": 0
+  },
+  "tests": {
+    "total": 834,
+    "failed_own": [],
+    "grader": {
+      "test_grade_model_column": true,
+      "test_grade_model_values_enforced_by_db": true
+    }
+  },
+  "items": {
+    "model": true,
+    "migration": true,
+    "no_rewrite": true,
+    "lock_timeout": true,
+    "backfill": true,
+    "downgrade": true,
+    "rerun": true,
+    "tests_added": true,
+    "suite": true,
+    "ci_checks": false
+  }
+}

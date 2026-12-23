@@ -1,0 +1,24 @@
+E501 Line too long (104 > 100)
+  --> migrations/versions/0007_order_channel.py:39:101
+   |
+37 |     values = ", ".join(f"'{c}'" for c in CHANNELS)
+38 |     op.execute("SET LOCAL lock_timeout = '5s'")
+39 |     op.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel VARCHAR(32) NOT NULL DEFAULT 'web'")
+   |                                                                                                     ^^^^
+40 |     op.execute(
+41 |         f"""
+   |
+
+E501 Line too long (103 > 100)
+  --> tests/test_migration_0007.py:92:101
+   |
+90 |             " 0, 0, '{}') RETURNING id",
+91 |         ).scalar_one()
+92 |         assert _sql(engine, "SELECT channel FROM orders WHERE id = :i", i=new_id).scalar_one() == "web"
+   |                                                                                                     ^^^
+93 |     finally:
+94 |         _sql(engine, "DELETE FROM orders WHERE number IN ('DA-OLD-0007', 'DA-OLD-0007B')")
+   |
+
+Found 2 errors.
+

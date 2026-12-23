@@ -208,9 +208,8 @@ by run number.
 **Skill-specific items.** Some items can only be met by knowing what a skill knows or
 by running its scripts, which live in `.claude/skills` and are missing in the `without`
 copy (their Makefile targets fail there): q1 `money` and `ci_checks` (check_money,
-check_endpoints, the contract checker), q2 `lock_timeout` (a convention only the skill
-states; the repo's migrations 0004/0005 don't set it), q3 `snapshot` (written by the
-contract script). The summary reports the score with and without them. The rest of the
+check_endpoints, the contract checker), q2 `lock_timeout` (flagged as a convention only the
+skill states; wrongly, see below), q3 `snapshot` (written by the contract script). The summary reports the score with and without them. The rest of the
 knowledge (README, PLAN, ARCHITECTURE, existing code, the permission-matrix test) is in
 both copies.
 
@@ -232,4 +231,81 @@ this affects neither condition.
 
 ### Results
 
-Not run yet.
+18 agent runs (3 tasks × 2 conditions × 3), Sonnet (`claude-sonnet-5-5`), Claude Code
+2.1.332, commit `68ecc0b`, 2026-12-23. All 18 completed (one more was cut off by a
+subscription error, 403, and re-run; it is not counted). Full tables:
+[quality/results/summary.md](quality/results/summary.md); raw runs, patches, grades and
+grading logs: [quality/results/raw/](quality/results/raw/).
+
+| Task | Condition | Checklist per run | Mean | Without skill-specific items | Wall time | Turns | Tokens | Est. cost |
+|---|---|---|---|---|---|---|---|---|
+| q1 report endpoint | with | 9, 9, 9 | **9.0/9** | 7.0/7 | 2.6 min | 32 | 0.99 M | $0.41 |
+| | without | 8, 9, 9 | 8.7/9 | 6.7/7 | 2.0 min | 46 | 1.17 M | $0.51 |
+| q2 big-table column | with | 10, 10, 10 | **10.0/10** | 9.0/9 | 1.9 min | 26 | 0.63 M | $0.31 |
+| | without | 9, 9, 9 | 9.0/10 | 8.0/9 | 0.8 min | 23 | 0.44 M | $0.25 |
+| q3 rename field | with | 9, 9, 9 | **9.0/9** | 8.0/8 | 2.9 min | 43 | 0.91 M | $0.35 |
+| | without | 7, 9, 8 | 8.0/9 | 7.3/8 | 2.4 min | 50 | 1.19 M | $0.42 |
+
+With the skills every run got every item (84/84 over 9 runs); without them, 77/84. The
+skills were used: new-endpoint in 3/3 q1 runs (testing 2/3), migrations and testing in 3/3
+q2 runs, api-contract in 3/3 q3 runs.
+
+**Where the 7 missed items are** (all in the `without` runs):
+
+| Item | Runs | Cause (from the grading logs) |
+|---|---|---|
+| q2 `ci_checks` | 3/3 | `ruff check` fails on the new migration/test; none of the three runs ran ruff or `make lint` (with: every run did) |
+| q3 `ci_checks` | 2/3 | `ruff` again (a line too long, an unsorted import); no run ran lint |
+| q3 `snapshot` | 1/3 | the hand-edited `docs/openapi.json` doesn't match the API: the contract check against the commit's snapshot fails |
+| q1 `suite` | 1/3 | the agent's own test builds a refund larger than the order total and hits `ck_orders_refunded_cents_within_total`; the run finished without catching it |
+
+**What did *not* differ:** every domain item. Without the skills Sonnet still put the role
+check before validation, added the permission-matrix row, used integer `*_cents`, built a
+zero-rewrite migration with `NOT VALID` + `VALIDATE` (or a constant default) and
+`lock_timeout`, kept `customer_name` working in both directions and marked it deprecated:
+9/9 runs on each. The repo itself teaches this: PLAN/ARCHITECTURE describe the rules, the
+existing routes and migrations show the patterns, and `test_matrix_covers_every_route`
+fails without a matrix row. The skill-specific items don't separate the conditions either:
+with the skill-specific items removed the gap is the same (0.3, 1.0 and 0.7 items).
+
+### Conclusion: which skills help
+
+- **They make the work finish clean, not smarter.** On these tasks the skills' value is the
+  checklist at the end: run lint, run the CI checks, refresh the snapshot with the script.
+  5 of the 7 misses without skills are a CI check that the agent never ran. In a real PR
+  each would be a red CI run and another round trip.
+- **deskapi-migrations + deskapi-testing (q2):** the clearest gain, 10/10 vs 9/10 in every
+  run; the migration design itself was equally good without the skill. They also cost
+  more: 1.9 vs 0.8 min and 0.63 vs 0.44 M tokens, because the agent reads the skill and runs
+  the extra checks.
+- **deskapi-api-contract (q3):** 9/9 vs 8.0/9; the snapshot script avoided one hand-edited
+  snapshot that didn't match, and the runs used fewer turns and tokens (43 vs 50; 0.91 vs
+  1.19 M).
+- **deskapi-new-endpoint (q1):** 9/9 vs 8.7/9; one failing test without it. Fewer turns
+  (32 vs 46) and tokens (0.99 vs 1.17 M) with it: the templates save exploring.
+- **deskapi-money:** not separable here: q1's money item passed 3/3 in both conditions.
+
+### Limits
+
+- 3 runs per cell: a difference of one run (q1) is not significant; q2 (3/3 vs 0/3 on one
+  item) and 0 vs 7 missed items out of 84 overall are the signal.
+- One model (Sonnet) and three tasks, all in this repo. With a weaker model or a repo whose
+  code and docs show the patterns less well, the domain knowledge in the skills would
+  matter more; this eval can't show that.
+- The graders use the skills' own check scripts (as CI does). A run that never saw them
+  can still pass them (it did, 3/3 on q1 money), so this doesn't favour the `with` runs by
+  itself, but it means "CI green" is defined by the skills' authors.
+- One reference author and one reviewer for the graders; the controls (reference 9/9,
+  10/10, 10/10, 9/9; unchanged repo 3/9, 2/10, 2/9) show they accept good work and reject
+  none, not that they catch every bad one.
+
+### Rerun
+
+```bash
+cd evals/skills/quality
+python3 run.py --model sonnet --runs 3 --ref <commit>   # resumes; stops on usage limits
+python3 run.py --regrade                                 # after a grader change
+python3 run.py --baseline --ref <commit>                 # negative control
+python3 summarize.py
+python3 -m pytest -q .                                    # offline tests (90)
+```

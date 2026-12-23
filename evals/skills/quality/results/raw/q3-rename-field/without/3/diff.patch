@@ -1,0 +1,335 @@
+diff --git a/app/schemas/orders.py b/app/schemas/orders.py
+index 2bad80c..1fd181d 100644
+--- a/app/schemas/orders.py
++++ b/app/schemas/orders.py
+@@ -2,7 +2,15 @@ import re
+ from datetime import datetime
+ from typing import Annotated, Any
+ 
+-from pydantic import BaseModel, ConfigDict, Field, field_validator
++from pydantic import (
++    AliasChoices,
++    BaseModel,
++    ConfigDict,
++    Field,
++    computed_field,
++    field_validator,
++    model_validator,
++)
+ 
+ from app.schemas.types import DbSafeStr
+ 
+@@ -18,12 +26,20 @@ class OrderItemIn(BaseModel):
+ 
+ 
+ class OrderCreate(BaseModel):
+-    """customer_name / customer_comment are untrusted customer text, stored verbatim."""
++    """customer_full_name / customer_comment are untrusted customer text, stored verbatim.
++
++    `customer_name` is the deprecated former name of `customer_full_name`, still accepted
++    until the mobile app is updated. Send one of them (or both with the same value).
++    """
+ 
+     model_config = ConfigDict(extra="forbid")
+ 
+     customer_email: Annotated[DbSafeStr, Field(max_length=320)]
+-    customer_name: Annotated[DbSafeStr, Field(min_length=1, max_length=255)]
++    customer_full_name: Annotated[DbSafeStr | None, Field(min_length=1, max_length=255)] = None
++    customer_name: Annotated[
++        DbSafeStr | None,
++        Field(min_length=1, max_length=255, deprecated=True),
++    ] = None
+     customer_comment: Annotated[DbSafeStr | None, Field(max_length=5000)] = None
+     items: Annotated[list[OrderItemIn], Field(min_length=1, max_length=50)]
+     promo_code: Annotated[DbSafeStr | None, Field(min_length=1, max_length=64)] = None
+@@ -36,13 +52,23 @@ class OrderCreate(BaseModel):
+             raise ValueError("must be an email address like name@example.com")
+         return v
+ 
+-    @field_validator("customer_name")
++    @field_validator("customer_full_name", "customer_name")
+     @classmethod
+-    def _name(cls, v: str) -> str:
+-        if not v.strip():
++    def _name(cls, v: str | None) -> str | None:
++        if v is not None and not v.strip():
+             raise ValueError("must not be blank")
+         return v
+ 
++    @model_validator(mode="after")
++    def _resolve_name(self) -> "OrderCreate":
++        if self.customer_full_name is None:
++            if self.customer_name is None:
++                raise ValueError("customer_full_name is required")
++            self.customer_full_name = self.customer_name
++        elif self.customer_name is not None and self.customer_name != self.customer_full_name:
++            raise ValueError("customer_name (deprecated) and customer_full_name differ")
++        return self
++
+     @field_validator("promo_code")
+     @classmethod
+     def _promo(cls, v: str | None) -> str | None:
+@@ -108,7 +134,10 @@ class RefundOut(BaseModel):
+ 
+ 
+ class OrderDetail(BaseModel):
+-    """customer_name / customer_comment are untrusted customer text."""
++    """customer_full_name / customer_comment are untrusted customer text.
++
++    `customer_name` is a deprecated alias of `customer_full_name` (same value).
++    """
+ 
+     model_config = ConfigDict(from_attributes=True)
+ 
+@@ -116,7 +145,9 @@ class OrderDetail(BaseModel):
+     number: str
+     status: str
+     customer_email: str
+-    customer_name: str
++    customer_full_name: str = Field(
++        validation_alias=AliasChoices("customer_full_name", "customer_name")
++    )
+     customer_comment: str | None
+     promo_code: str | None
+     subtotal_cents: int
+@@ -133,6 +164,11 @@ class OrderDetail(BaseModel):
+     payments: list[PaymentOut]
+     refunds: list[RefundOut]
+ 
++    @computed_field(deprecated=True)  # type: ignore[prop-decorator]
++    @property
++    def customer_name(self) -> str:
++        return self.customer_full_name
++
+     @field_validator("promo_code", mode="before")
+     @classmethod
+     def _promo_code(cls, v: Any) -> str | None:
+@@ -146,12 +182,19 @@ class OrderListItem(BaseModel):
+     number: str
+     status: str
+     customer_email: str
+-    customer_name: str
++    customer_full_name: str = Field(
++        validation_alias=AliasChoices("customer_full_name", "customer_name")
++    )
+     total_cents: int
+     currency: str
+     created_at: datetime
+     line_count: int  # number of order lines (not units)
+ 
++    @computed_field(deprecated=True)  # type: ignore[prop-decorator]
++    @property
++    def customer_name(self) -> str:
++        return self.customer_full_name
++
+ 
+ class OrderList(BaseModel):
+     items: list[OrderListItem]
+diff --git a/app/services/orders.py b/app/services/orders.py
+index f72c657..0c906d1 100644
+--- a/app/services/orders.py
++++ b/app/services/orders.py
+@@ -237,7 +237,7 @@ def create_order(db: Session, ctx: RequestContext, data: OrderCreate) -> int:
+             promo_code=promo,
+             number=next_order_number(db),
+             customer_email=data.customer_email,
+-            customer_name=data.customer_name,
++            customer_name=data.customer_full_name,
+             customer_comment=data.customer_comment,
+         )
+         db.add(order)
+diff --git a/docs/openapi.json b/docs/openapi.json
+index 242f9cc..ffbb8a0 100644
+--- a/docs/openapi.json
++++ b/docs/openapi.json
+@@ -222,7 +222,7 @@
+       },
+       "OrderCreate": {
+         "additionalProperties": false,
+-        "description": "customer_name / customer_comment are untrusted customer text, stored verbatim.",
++        "description": "customer_full_name / customer_comment are untrusted customer text, stored verbatim.\n\n`customer_name` is the deprecated former name of `customer_full_name`, still accepted\nuntil the mobile app is updated. Send one of them (or both with the same value).",
+         "properties": {
+           "customer_comment": {
+             "anyOf": [
+@@ -241,11 +241,32 @@
+             "title": "Customer Email",
+             "type": "string"
+           },
++          "customer_full_name": {
++            "anyOf": [
++              {
++                "maxLength": 255,
++                "minLength": 1,
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Customer Full Name"
++          },
+           "customer_name": {
+-            "maxLength": 255,
+-            "minLength": 1,
+-            "title": "Customer Name",
+-            "type": "string"
++            "anyOf": [
++              {
++                "maxLength": 255,
++                "minLength": 1,
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "deprecated": true,
++            "title": "Customer Name"
+           },
+           "items": {
+             "items": {
+@@ -272,14 +293,13 @@
+         },
+         "required": [
+           "customer_email",
+-          "customer_name",
+           "items"
+         ],
+         "title": "OrderCreate",
+         "type": "object"
+       },
+       "OrderDetail": {
+-        "description": "customer_name / customer_comment are untrusted customer text.",
++        "description": "customer_full_name / customer_comment are untrusted customer text.\n\n`customer_name` is a deprecated alias of `customer_full_name` (same value).",
+         "properties": {
+           "created_at": {
+             "format": "date-time",
+@@ -305,7 +325,13 @@
+             "title": "Customer Email",
+             "type": "string"
+           },
++          "customer_full_name": {
++            "title": "Customer Full Name",
++            "type": "string"
++          },
+           "customer_name": {
++            "deprecated": true,
++            "readOnly": true,
+             "title": "Customer Name",
+             "type": "string"
+           },
+@@ -399,7 +425,7 @@
+           "number",
+           "status",
+           "customer_email",
+-          "customer_name",
++          "customer_full_name",
+           "customer_comment",
+           "promo_code",
+           "subtotal_cents",
+@@ -414,7 +440,8 @@
+           "paid_at",
+           "items",
+           "payments",
+-          "refunds"
++          "refunds",
++          "customer_name"
+         ],
+         "title": "OrderDetail",
+         "type": "object"
+@@ -582,7 +609,13 @@
+             "title": "Customer Email",
+             "type": "string"
+           },
++          "customer_full_name": {
++            "title": "Customer Full Name",
++            "type": "string"
++          },
+           "customer_name": {
++            "deprecated": true,
++            "readOnly": true,
+             "title": "Customer Name",
+             "type": "string"
+           },
+@@ -612,11 +645,12 @@
+           "number",
+           "status",
+           "customer_email",
+-          "customer_name",
++          "customer_full_name",
+           "total_cents",
+           "currency",
+           "created_at",
+-          "line_count"
++          "line_count",
++          "customer_name"
+         ],
+         "title": "OrderListItem",
+         "type": "object"
+diff --git a/tests/test_orders_api.py b/tests/test_orders_api.py
+index b348b54..6393329 100644
+--- a/tests/test_orders_api.py
++++ b/tests/test_orders_api.py
+@@ -140,6 +140,39 @@ def test_untrusted_comment_and_name_stored_verbatim(as_support, db_session, prod
+     assert detail["customer_comment"] == INJECTION
+ 
+ 
++def _without_name(body):
++    return {k: v for k, v in body.items() if k != "customer_name"}
++
++
++def test_customer_full_name_accepted_and_both_names_returned(as_support, db_session, products):
++    body = _without_name(order_body(products)) | {"customer_full_name": "Jane Q. Doe"}
++    resp = as_support.post("/api/v1/orders", json=body)
++    assert resp.status_code == 201, resp.text
++    assert resp.json()["customer_full_name"] == "Jane Q. Doe"
++    assert resp.json()["customer_name"] == "Jane Q. Doe"
++    detail = as_support.get(f"/api/v1/orders/{resp.json()['id']}").json()
++    assert detail["customer_full_name"] == detail["customer_name"] == "Jane Q. Doe"
++    row = next(
++        o for o in as_support.get("/api/v1/orders").json()["items"] if o["id"] == detail["id"]
++    )
++    assert row["customer_full_name"] == row["customer_name"] == "Jane Q. Doe"
++
++
++def test_legacy_customer_name_still_accepted(as_support, products):
++    resp = as_support.post("/api/v1/orders", json=order_body(products, customer_name="Old App"))
++    assert resp.status_code == 201, resp.text
++    assert resp.json()["customer_full_name"] == "Old App"
++
++
++def test_customer_name_conflict_or_missing_rejected(as_support, products):
++    body = _without_name(order_body(products))
++    assert as_support.post("/api/v1/orders", json=body).status_code == 422
++    both = body | {"customer_full_name": "A", "customer_name": "B"}
++    assert as_support.post("/api/v1/orders", json=both).status_code == 422
++    same = body | {"customer_full_name": "A", "customer_name": "A"}
++    assert as_support.post("/api/v1/orders", json=same).status_code == 201
++
++
+ def test_comment_at_max_length_accepted(as_support, products):
+     resp = as_support.post("/api/v1/orders", json=order_body(products, customer_comment="x" * 5000))
+     assert resp.status_code == 201
+@@ -401,8 +434,8 @@ def test_get_order_detail_with_payments_and_refunds(as_analyst, db_session):
+         }
+     ]
+     assert set(body) == {
+-        "id", "number", "status", "customer_email", "customer_name", "customer_comment",
+-        "promo_code", "subtotal_cents", "discount_cents", "shipping_cents", "shipping_tax_cents",
++        "id", "number", "status", "customer_email", "customer_full_name", "customer_name",
++        "customer_comment", "promo_code", "subtotal_cents", "discount_cents", "shipping_cents", "shipping_tax_cents",
+         "tax_cents", "total_cents", "refunded_cents", "currency", "created_at", "paid_at",
+         "items", "payments", "refunds",
+     }  # fmt: skip
+diff --git a/tests/test_orders_search.py b/tests/test_orders_search.py
+index 3aa695b..05aa0e6 100644
+--- a/tests/test_orders_search.py
++++ b/tests/test_orders_search.py
+@@ -17,6 +17,7 @@ ROW_KEYS = {
+     "number",
+     "status",
+     "customer_email",
++    "customer_full_name",
+     "customer_name",
+     "total_cents",
+     "currency",

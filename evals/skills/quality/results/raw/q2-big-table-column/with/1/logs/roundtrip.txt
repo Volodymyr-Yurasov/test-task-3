@@ -1,0 +1,33 @@
+AT_HEAD
+HAS_CHANNEL True
+Seeded: users 6, products 30, promo_codes 10, orders 30, payments 26, refunds 8, reservations 30, email_outbox 1, audit_log 126
+API tokens (one per staff user) written to /tmp/seed/tokens.json
+Manifest (injection payloads per order) written to /tmp/seed/manifest.json
+AFTER_DOWNGRADE
+HAS_CHANNEL False
+FILENODE 16479
+AFTER_UPGRADE
+FILENODE 16479
+ORDERS 30 WEB 30
+ Network skilleval-q2-with-1-grade_default  Creating
+ Network skilleval-q2-with-1-grade_default  Created
+ Volume "skilleval-q2-with-1-grade_pgdata"  Creating
+ Volume "skilleval-q2-with-1-grade_pgdata"  Created
+ Container skilleval-q2-with-1-grade-db-1  Creating
+ Container skilleval-q2-with-1-grade-db-1  Created
+ Container skilleval-q2-with-1-grade-migrate-1  Creating
+ Container skilleval-q2-with-1-grade-migrate-1  Created
+ Container skilleval-q2-with-1-grade-db-1  Starting
+ Container skilleval-q2-with-1-grade-db-1  Started
+ Container skilleval-q2-with-1-grade-db-1  Waiting
+ Container skilleval-q2-with-1-grade-db-1  Healthy
+ Container skilleval-q2-with-1-grade-migrate-1  Starting
+ Container skilleval-q2-with-1-grade-migrate-1  Started
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0007 -> 0006, orders.channel: sales channel ('web', 'phone', 'marketplace'), NOT NULL, default 'web'
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 0006 -> 0007, orders.channel: sales channel ('web', 'phone', 'marketplace'), NOT NULL, default 'web'

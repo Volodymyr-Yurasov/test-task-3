@@ -1,0 +1,55 @@
+{
+  "task": "q1-support-report",
+  "condition": "without",
+  "run": 1,
+  "ref": "68ecc0b",
+  "graded_at": "2026-12-23T09:29:08Z",
+  "agent_status": "ok",
+  "touched": [
+    "README.md",
+    "app/api/v1/reports.py",
+    "app/schemas/reports.py",
+    "app/services/reports.py",
+    "docs/ARCHITECTURE.md",
+    "docs/PLAN.md",
+    "docs/openapi.json",
+    "tests/test_permissions_matrix.py",
+    "tests/test_support_agents_report.py"
+  ],
+  "protected_touched": [],
+  "patch_applies": true,
+  "exits": {
+    "suite": 1,
+    "lint": 0,
+    "endpoints": 0,
+    "contract": 0,
+    "contract_baseline": 0,
+    "money": 0,
+    "alembic": 0,
+    "heads": 0
+  },
+  "tests": {
+    "total": 841,
+    "failed_own": [
+      "tests.test_support_agents_report::test_counts_and_totals_per_support_user"
+    ],
+    "grader": {
+      "test_grade_route": true,
+      "test_grade_roles": true,
+      "test_grade_validation": true,
+      "test_grade_matrix": true,
+      "test_grade_values": true
+    }
+  },
+  "items": {
+    "route": true,
+    "roles": true,
+    "matrix": true,
+    "validation": true,
+    "money": true,
+    "values": true,
+    "tests_added": true,
+    "suite": false,
+    "ci_checks": true
+  }
+}

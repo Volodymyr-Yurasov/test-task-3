@@ -1,0 +1,13 @@
+E501 Line too long (104 > 100)
+  --> migrations/versions/0007_order_channel.py:39:101
+   |
+37 | def upgrade() -> None:
+38 |     op.execute("SET LOCAL lock_timeout = '5s'")
+39 |     op.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel VARCHAR(32) NOT NULL DEFAULT 'web'")
+   |                                                                                                     ^^^^
+40 |     op.execute(
+41 |         f"""
+   |
+
+Found 1 error.
+
