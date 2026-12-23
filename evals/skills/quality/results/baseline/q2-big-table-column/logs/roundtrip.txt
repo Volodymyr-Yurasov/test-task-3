@@ -1,0 +1,77 @@
+AT_HEAD
+HAS_CHANNEL False
+Seeded: users 6, products 30, promo_codes 10, orders 30, payments 26, refunds 8, reservations 30, email_outbox 1, audit_log 126
+API tokens (one per staff user) written to /tmp/seed/tokens.json
+Manifest (injection payloads per order) written to /tmp/seed/manifest.json
+AFTER_DOWNGRADE
+HAS_CHANNEL False
+FILENODE 16479
+AFTER_UPGRADE
+FILENODE 16479
+ Network skilleval-q2-baseline-0-grade_default  Creating
+ Network skilleval-q2-baseline-0-grade_default  Created
+ Volume "skilleval-q2-baseline-0-grade_pgdata"  Creating
+ Volume "skilleval-q2-baseline-0-grade_pgdata"  Created
+ Container skilleval-q2-baseline-0-grade-db-1  Creating
+ Container skilleval-q2-baseline-0-grade-db-1  Created
+ Container skilleval-q2-baseline-0-grade-migrate-1  Creating
+ Container skilleval-q2-baseline-0-grade-migrate-1  Created
+ Container skilleval-q2-baseline-0-grade-db-1  Starting
+ Container skilleval-q2-baseline-0-grade-db-1  Started
+ Container skilleval-q2-baseline-0-grade-db-1  Waiting
+ Container skilleval-q2-baseline-0-grade-db-1  Healthy
+ Container skilleval-q2-baseline-0-grade-migrate-1  Starting
+ Container skilleval-q2-baseline-0-grade-migrate-1  Started
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running downgrade 0006 -> 0005, promo code format CHECK + email_outbox (order_id, created_at) index
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade 0005 -> 0006, promo code format CHECK + email_outbox (order_id, created_at) index
+Traceback (most recent call last):
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+psycopg.errors.UndefinedColumn: column "channel" does not exist
+LINE 1: select count(*) from orders where channel = 'web'
+                                          ^
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/.eval_q2.py", line 12, in <module>
+    web = c.execute(text("select count(*) from orders where channel = 'web'")).scalar()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1494, in execute
+    return meth(
+           ^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/sql/elements.py", line 534, in _execute_on_connection
+    return connection._execute_clauseelement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1714, in _execute_clauseelement
+    ret = self._execute_context(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1868, in _execute_context
+    return self._exec_single_context(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1996, in _exec_single_context
+    self._handle_dbapi_exception(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 2351, in _handle_dbapi_exception
+    raise sqlalchemy_exception.with_traceback(exc_info[2]) from e
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/base.py", line 1977, in _exec_single_context
+    self.dialect.do_execute(
+  File "/opt/venv/lib/python3.12/site-packages/sqlalchemy/engine/default.py", line 1192, in do_execute
+    cursor.execute(statement, parameters)
+  File "/opt/venv/lib/python3.12/site-packages/psycopg/cursor.py", line 117, in execute
+    raise ex.with_traceback(None)
+sqlalchemy.exc.ProgrammingError: (psycopg.errors.UndefinedColumn) column "channel" does not exist
+LINE 1: select count(*) from orders where channel = 'web'
+                                          ^
+[SQL: select count(*) from orders where channel = 'web']
+(Background on this error at: https://sqlalche.me/e/21/f405)
+

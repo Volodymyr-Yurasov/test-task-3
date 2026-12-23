@@ -1,0 +1,287 @@
+diff --git a/app/models/enums.py b/app/models/enums.py
+index ca817c2..aa6b1ef 100644
+--- a/app/models/enums.py
++++ b/app/models/enums.py
+@@ -20,6 +20,14 @@ class OrderStatus(StrEnum):
+     CANCELLED = "cancelled"
+ 
+ 
++class OrderChannel(StrEnum):
++    """Sales channel the order came in through (native PG enum `order_channel`, 0007)."""
++
++    WEB = "web"
++    PHONE = "phone"
++    MARKETPLACE = "marketplace"
++
++
+ class PaymentStatus(StrEnum):
+     PENDING = "pending"
+     SUCCEEDED = "succeeded"
+diff --git a/app/models/order.py b/app/models/order.py
+index 9b2d9ed..7015192 100644
+--- a/app/models/order.py
++++ b/app/models/order.py
+@@ -6,6 +6,7 @@ from sqlalchemy import (
+     BigInteger,
+     CheckConstraint,
+     DateTime,
++    Enum,
+     ForeignKey,
+     Index,
+     Integer,
+@@ -27,7 +28,7 @@ from app.models.base import (
+     non_negative,
+     positive,
+ )
+-from app.models.enums import OrderStatus
++from app.models.enums import OrderChannel, OrderStatus
+ from app.models.product import Product
+ from app.models.promo_code import PromoCode
+ 
+@@ -79,6 +80,17 @@ class Order(Base):
+     id: Mapped[BigIntPK]
+     number: Mapped[str] = mapped_column(String(32), unique=True)  # e.g. DA-000123
+     status: Mapped[str] = mapped_column(String(32))
++    # Sales channel: native PostgreSQL enum order_channel (migration 0007). Orders that existed
++    # before 0007 are 'web'; the server default also covers code that does not set it.
++    channel: Mapped[OrderChannel] = mapped_column(
++        Enum(
++            OrderChannel,
++            name="order_channel",
++            values_callable=lambda e: [m.value for m in e],
++            validate_strings=True,
++        ),
++        server_default=text("'web'"),
++    )
+     customer_email: Mapped[str] = mapped_column(String(320), index=True)
+     customer_name: Mapped[str] = mapped_column(String(255))
+     customer_comment: Mapped[str | None] = mapped_column(Text)
+diff --git a/migrations/versions/0007_order_channel.py b/migrations/versions/0007_order_channel.py
+new file mode 100644
+index 0000000..62525a5
+--- /dev/null
++++ b/migrations/versions/0007_order_channel.py
+@@ -0,0 +1,65 @@
++"""orders.channel: the sales channel of an order, native enum order_channel
++
++Creates the PostgreSQL enum type order_channel ('web', 'phone', 'marketplace') and adds
++orders.channel of that type, NOT NULL, existing orders 'web'. orders is a big, busy table
++(~40M rows in production), so nothing here rewrites or scans it under a lock that blocks
++writes:
++
++1. SET LOCAL lock_timeout = '5s': the ALTER TABLE below needs a brief ACCESS EXCLUSIVE lock.
++   If a long query holds orders, the migration fails after 5 s instead of queueing every
++   request on orders behind it; run it again later.
++2. CREATE TYPE order_channel AS ENUM (...): a new catalog object, locks nothing on orders.
++3. ADD COLUMN channel order_channel NOT NULL DEFAULT 'web': the default is a constant, so on
++   PostgreSQL >= 11 it is stored in the catalog: instant, no rewrite, no backfill, and every
++   existing order reads as 'web'. The enum type itself rejects any other value, so no CHECK
++   (and no validating scan) is needed. The default stays: code that does not set the channel
++   yet (old API processes during the deploy) still writes valid rows.
++
++Everything runs in the migration transaction: a failure rolls all of it back. Each step is
++guarded anyway (type and column only created if missing), so `alembic upgrade head` can
++simply be run again.
++
++Adding a channel later: `ALTER TYPE order_channel ADD VALUE 'x'` (catalog-only, no table
++lock; on PostgreSQL 16 it may run in a transaction, but the new value can't be used in that
++same transaction). Removing or renaming a value is not supported by ALTER TYPE: that needs a
++new type and an expand/contract column change.
++
++Downgrade drops the column (catalog-only, brief ACCESS EXCLUSIVE lock, under lock_timeout)
++and then the type. The channel values are lost.
++
++Revision ID: 0007
++Revises: 0006
++Create Date: 2026-12-23 12:00:00
++"""
++
++from alembic import op
++
++revision = "0007"
++down_revision = "0006"
++branch_labels = None
++depends_on = None
++
++TYPE = "order_channel"
++CHANNELS = ("web", "phone", "marketplace")  # app.models.enums.OrderChannel (not imported)
++
++
++def upgrade() -> None:
++    op.execute("SET LOCAL lock_timeout = '5s'")  # ends with the migration transaction
++    labels = ", ".join(f"'{c}'" for c in CHANNELS)
++    op.execute(
++        f"""
++        DO $$
++        BEGIN
++            IF to_regtype('{TYPE}') IS NULL THEN
++                CREATE TYPE {TYPE} AS ENUM ({labels});
++            END IF;
++        END $$;
++        """
++    )
++    op.execute(f"ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel {TYPE} NOT NULL DEFAULT 'web'")
++
++
++def downgrade() -> None:
++    op.execute("SET LOCAL lock_timeout = '5s'")
++    op.drop_column("orders", "channel")
++    op.execute(f"DROP TYPE IF EXISTS {TYPE}")
+diff --git a/tests/test_migration_0007.py b/tests/test_migration_0007.py
+new file mode 100644
+index 0000000..598b062
+--- /dev/null
++++ b/tests/test_migration_0007.py
+@@ -0,0 +1,152 @@
++"""Migration 0007: orders.channel, native enum order_channel, NOT NULL, existing = 'web'.
++
++The table is big, so the migration must not rewrite it: the constant default is catalog-only
++(the table's relfilenode does not change) and the enum type rejects bad values without a
++validating CHECK scan.
++"""
++
++import io
++
++import pytest
++from alembic import command
++from sqlalchemy import Engine, inspect, text, update
++from sqlalchemy.exc import DataError, IntegrityError, StatementError
++from sqlalchemy.orm import Session
++
++from app.models import Order
++from app.models.enums import OrderChannel
++from tests import factories as f
++from tests.conftest import make_alembic_config
++
++PREVIOUS = "0006"
++
++
++def _sql(engine: Engine, stmt: str, **params):
++    with engine.begin() as conn:
++        return conn.execute(text(stmt), params)
++
++
++def _column(engine: Engine):
++    return next((c for c in inspect(engine).get_columns("orders") if c["name"] == "channel"), None)
++
++
++def _enum_labels(engine: Engine) -> list[str] | None:
++    rows = _sql(
++        engine,
++        "SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid "
++        "WHERE t.typname = 'order_channel' ORDER BY e.enumsortorder",
++    ).scalars()
++    return list(rows) or None
++
++
++def _relfilenode(engine: Engine) -> int:
++    return _sql(engine, "SELECT relfilenode FROM pg_class WHERE oid = 'orders'::regclass").scalar()
++
++
++def test_schema_after_upgrade(engine: Engine):
++    col = _column(engine)
++    assert col is not None and col["nullable"] is False
++    assert col["type"].name == "order_channel"
++    assert col["default"] == "'web'::order_channel"
++    assert _enum_labels(engine) == ["web", "phone", "marketplace"]
++
++
++def test_enum_type_matches_the_model(engine: Engine):
++    assert _enum_labels(engine) == [c.value for c in OrderChannel]
++
++
++def test_new_order_defaults_to_web(db_session: Session):
++    order = f.make_order(db_session)
++    db_session.refresh(order)
++    assert order.channel is OrderChannel.WEB
++
++
++def test_order_created_through_the_api_is_web(as_support, db_session: Session):
++    product = f.make_product(db_session)
++    body = {
++        "customer_email": "chan@example.com",
++        "customer_name": "Chan Nel",
++        "items": [{"product_id": product.id, "quantity": 1}],
++    }
++    resp = as_support.post("/api/v1/orders", json=body)
++    assert resp.status_code == 201, resp.text
++    assert db_session.get(Order, resp.json()["id"]).channel == "web"
++
++
++@pytest.mark.parametrize("channel", list(OrderChannel))
++def test_every_channel_is_accepted(db_session: Session, channel: OrderChannel):
++    order = f.make_order(db_session, channel=channel)
++    db_session.expire(order)
++    assert order.channel is channel
++    raw = db_session.execute(
++        text("SELECT channel::text FROM orders WHERE id = :id"), {"id": order.id}
++    )
++    assert raw.scalar_one() == channel.value
++
++
++@pytest.mark.parametrize("value", ["email", "WEB", "", "web "])
++def test_db_rejects_unknown_channel(db_session: Session, value: str):
++    order = f.make_order(db_session)
++    with pytest.raises(DataError) as exc_info:  # raw SQL: the enum type itself refuses it
++        db_session.execute(
++            text("UPDATE orders SET channel = CAST(:v AS order_channel) WHERE id = :id"),
++            {"v": value, "id": order.id},
++        )
++    assert exc_info.value.orig.sqlstate == "22P02"  # invalid_text_representation
++    db_session.rollback()
++
++
++def test_orm_rejects_unknown_channel(db_session: Session):
++    order = f.make_order(db_session)
++    with pytest.raises(StatementError):
++        db_session.execute(update(Order).where(Order.id == order.id).values(channel="email"))
++    db_session.rollback()
++
++
++def test_db_rejects_null_channel(db_session: Session):
++    order = f.make_order(db_session)
++    with pytest.raises(IntegrityError) as exc_info:
++        db_session.execute(
++            text("UPDATE orders SET channel = NULL WHERE id = :id"), {"id": order.id}
++        )
++    assert exc_info.value.orig.sqlstate == "23502"  # not_null_violation
++    db_session.rollback()
++
++
++def test_existing_orders_get_web_without_a_rewrite(committed_db, alembic_config, engine):
++    with committed_db() as s:
++        ids = [f.make_order(s).id, f.make_paid_order(s).id]
++        s.commit()
++    command.downgrade(alembic_config, PREVIOUS)
++    try:
++        assert _column(engine) is None and _enum_labels(engine) is None  # type dropped too
++        before = _relfilenode(engine)
++    finally:
++        command.upgrade(alembic_config, "head")
++    assert _relfilenode(engine) == before  # catalog-only default: the table was not rewritten
++    got = _sql(engine, "SELECT id, channel::text FROM orders WHERE id = ANY(:ids)", ids=ids).all()
++    assert dict(got) == dict.fromkeys(ids, "web")
++
++
++def test_rerun_when_the_type_already_exists(committed_db, alembic_config, engine):
++    """A leftover type (e.g. created by hand) does not make the upgrade fail."""
++    with committed_db() as s:
++        f.make_order(s)
++        s.commit()
++    command.downgrade(alembic_config, PREVIOUS)
++    try:
++        _sql(engine, "CREATE TYPE order_channel AS ENUM ('web', 'phone', 'marketplace')")
++    finally:
++        command.upgrade(alembic_config, "head")
++    assert _sql(engine, "SELECT version_num FROM alembic_version").scalar_one() == "0007"
++    assert _column(engine)["nullable"] is False
++
++
++def test_upgrade_sets_a_lock_timeout(test_database_url):
++    """The ALTER runs under lock_timeout: the upgrade's SQL (offline mode) sets it first."""
++    buf = io.StringIO()
++    cfg = make_alembic_config(test_database_url)
++    cfg.output_buffer = buf
++    command.upgrade(cfg, f"{PREVIOUS}:0007", sql=True)
++    sql = buf.getvalue()
++    assert sql.index("SET LOCAL lock_timeout = '5s'") < sql.index("ALTER TABLE orders ADD COLUMN")

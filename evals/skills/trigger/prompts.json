@@ -1,0 +1,1362 @@
+[
+  {
+    "id": "testing-p01",
+    "prompt": "run the tests",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "bare request"
+  },
+  {
+    "id": "testing-p02",
+    "prompt": "I changed refund_amount calc in app/services/refunds.py, which tests should I run? don't want to wait for the whole suite",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "choose tests after change"
+  },
+  {
+    "id": "testing-p03",
+    "prompt": "tests/test_refund_concurrency.py hangs forever on my machine, sometimes passes. what's going on?",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "hanging/flaky concurrency test"
+  },
+  {
+    "id": "testing-p04",
+    "prompt": "Write a test that fires 20 parallel uses of the same promo code with max_uses=5 and asserts exactly 5 succeed",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "new concurrency test"
+  },
+  {
+    "id": "testing-p05",
+    "prompt": "test_orders_search fails only in CI, passes locally. flaky?",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "flaky debugging"
+  },
+  {
+    "id": "testing-p06",
+    "prompt": "Add a test that a support user gets 403 on POST /api/v1/promo-codes. Use the role clients from conftest.",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "permission test with role clients; overlaps new-endpoint"
+  },
+  {
+    "id": "testing-p07",
+    "prompt": "Перевір, будь ласка, що я нічого не зламав у платежах після останніх змін",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "Ukrainian, regression check without word pytest"
+  },
+  {
+    "id": "testing-p08",
+    "prompt": "how do I run just one test file inside docker? pytest on my host can't find postgres",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "how-to question"
+  },
+  {
+    "id": "testing-p09",
+    "prompt": "Need a factory for orders with 3 items and a applied promo code, factories.py doesn't have it yet. Add it and a test using it.",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "factories + new test"
+  },
+  {
+    "id": "testing-p10",
+    "prompt": "Після змін у резервуваннях запусти відповідні тести і скажи що впало",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "Ukrainian, run & report"
+  },
+  {
+    "id": "testing-p11",
+    "prompt": "Two reservations can grab the last unit of stock at the same time, I think. Write a test that reproduces it before we touch the code.",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "bug-report framed as repro test (concurrency)"
+  },
+  {
+    "id": "testing-p12",
+    "prompt": "pytest says 'database deskapi_test is being accessed by other users' and then everything errors. Fix?",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "debug test infrastructure error"
+  },
+  {
+    "id": "testing-p13",
+    "prompt": "Did my change break anything? I only touched app/services/reports.py",
+    "expect": "deskapi-testing",
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "regression without keyword 'test'"
+  },
+  {
+    "id": "testing-p14",
+    "prompt": "write tests for GET /api/v1/reports/sales, analyst should see it, support shouldn't. also edge: empty date range",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [],
+    "note": "write tests, role matrix"
+  },
+  {
+    "id": "testing-p15",
+    "prompt": "Тест test_refund_amounts падає з AssertionError: 1999 != 2000. Розберись чому.",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "Ukrainian failing test; may be real money bug"
+  },
+  {
+    "id": "migrations-p01",
+    "prompt": "add a nullable `cancelled_at` timestamp to orders, write the migration",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "simple column"
+  },
+  {
+    "id": "migrations-p02",
+    "prompt": "I made payments.provider NOT NULL in the model. what migration do I need? the table has millions of rows",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "NOT NULL on big table"
+  },
+  {
+    "id": "migrations-p03",
+    "prompt": "review migrations/versions/0006_promo_code_format_outbox_index.py - is it safe to run on prod?",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "review existing migration"
+  },
+  {
+    "id": "migrations-p04",
+    "prompt": "we need an index on audit_log(created_at, actor_id) for the audit endpoint filters. Do it without locking writes.",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "index concurrently, no keyword alembic"
+  },
+  {
+    "id": "migrations-p05",
+    "prompt": "Створи міграцію: нова колонка customer_note TEXT у таблиці orders, зі значенням за замовчуванням порожній рядок для старих рядків",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "Ukrainian, backfill default"
+  },
+  {
+    "id": "migrations-p06",
+    "prompt": "rename column orders.refunded_cents to refunded_total_cents without losing data",
+    "expect": "deskapi-migrations",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "rename"
+  },
+  {
+    "id": "migrations-p07",
+    "prompt": "Alembic upgrade head fails second time I run it: 'relation already exists'. Make 0007 re-runnable.",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "idempotent bug report"
+  },
+  {
+    "id": "migrations-p08",
+    "prompt": "Is a downgrade needed for the migration that drops reservations.note? What should it do?",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "downgrade question"
+  },
+  {
+    "id": "migrations-p09",
+    "prompt": "change promo_codes.discount_value from integer to bigint",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "type change"
+  },
+  {
+    "id": "migrations-p10",
+    "prompt": "Add a CHECK constraint so refunded_cents can never exceed total_cents. existing data may violate it.",
+    "expect": "deskapi-migrations",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "constraint with dirty data"
+  },
+  {
+    "id": "migrations-p11",
+    "prompt": "model change: Product.sku now unique. anything else I have to do besides editing the model?",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "decide what a model change needs, no keyword"
+  },
+  {
+    "id": "migrations-p12",
+    "prompt": "Треба прибрати колонку email_outbox.legacy_flag. Як зробити це безпечно, щоб не впали старі поди під час деплою?",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "Ukrainian, drop column zero-downtime"
+  },
+  {
+    "id": "migrations-p13",
+    "prompt": "backfill orders.order_number for old rows in batches, table is ~40M rows",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "batched backfill"
+  },
+  {
+    "id": "migrations-p14",
+    "prompt": "autogenerate gave me a migration that drops and recreates an enum. look at it before I commit",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "review autogenerated"
+  },
+  {
+    "id": "migrations-p15",
+    "prompt": "we added a new status 'partially_refunded' to OrderStatus enum, does the DB need changing?",
+    "expect": "deskapi-migrations",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "enum value, DB-level"
+  },
+  {
+    "id": "money-p01",
+    "prompt": "customer got charged 1 cent too much on an order with promo 15% + shipping. find the bug",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "cent-off bug, no word money"
+  },
+  {
+    "id": "money-p02",
+    "prompt": "add a loyalty discount of 5% to price_order, applied before VAT",
+    "expect": "deskapi-money",
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [],
+    "note": "discount in pricing"
+  },
+  {
+    "id": "money-p03",
+    "prompt": "how should I split a 1000-cent refund across 3 order items so the sum still matches?",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "splitting question"
+  },
+  {
+    "id": "money-p04",
+    "prompt": "in app/services/pricing.py compute shipping: free over 5000 cents, else 499, VAT included in shipping too",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "shipping+VAT"
+  },
+  {
+    "id": "money-p05",
+    "prompt": "Report total_revenue in reports.py is off by a few cents vs the sum of payments. Probably rounding.",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "report sums rounding"
+  },
+  {
+    "id": "money-p06",
+    "prompt": "Додай знижку за кількість: від 10 одиниць -10% на позицію. Де це рахувати і як округлити?",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "Ukrainian, discount rounding"
+  },
+  {
+    "id": "money-p07",
+    "prompt": "show amounts in the receipt as 12.34 EUR instead of 1234",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "formatting"
+  },
+  {
+    "id": "money-p08",
+    "prompt": "Does it make sense to store amount as Decimal in the new payment_fees table?",
+    "expect": "deskapi-money",
+    "also_ok": [
+      "deskapi-migrations"
+    ],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "storage type question"
+  },
+  {
+    "id": "money-p09",
+    "prompt": "partial refund of 2 out of 3 units — how much do we give back, including the VAT and shipping share?",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "refund amounts"
+  },
+  {
+    "id": "money-p10",
+    "prompt": "add a processing_fee_cents field to Payment: 2.9% + 30 cents",
+    "expect": "deskapi-money",
+    "also_ok": [
+      "deskapi-migrations",
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [
+      "deskapi-migrations",
+      "deskapi-new-endpoint"
+    ],
+    "note": "fee computation + schema"
+  },
+  {
+    "id": "money-p11",
+    "prompt": "Чому в price-breakdown сума по позиціях не дорівнює total? різниця в 1 цент",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "Ukrainian bug, price-breakdown"
+  },
+  {
+    "id": "money-p12",
+    "prompt": "change VAT from 20% to 21% for orders after Jan 1",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "VAT rate change"
+  },
+  {
+    "id": "money-p13",
+    "prompt": "write a helper to apply percentage promo codes to a subtotal",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "helper, no keyword"
+  },
+  {
+    "id": "money-p14",
+    "prompt": "float showing up in the sales report — total_sales: 1234.5000000001. fix it",
+    "expect": "deskapi-money",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "float bug"
+  },
+  {
+    "id": "money-p15",
+    "prompt": "manager wants a 'net after VAT' column in the sales report",
+    "expect": "deskapi-money",
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "report column w/ VAT"
+  },
+  {
+    "id": "endpoint-p01",
+    "prompt": "add GET /api/v1/customers/{id}/orders for support and manager",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "new route, roles"
+  },
+  {
+    "id": "endpoint-p02",
+    "prompt": "new endpoint to cancel an order. managers only, should write to audit log",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "audit+roles"
+  },
+  {
+    "id": "endpoint-p03",
+    "prompt": "add pagination to GET /api/v1/promo-codes",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "pagination of existing list; contract effect"
+  },
+  {
+    "id": "endpoint-p04",
+    "prompt": "I need a POST route for adding a note to an order. Where do I put the router, schema and service?",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "where-to-put question"
+  },
+  {
+    "id": "endpoint-p05",
+    "prompt": "Додай ендпоінт POST /api/v1/orders/{order_id}/cancel, доступний тільки manager, з аудитом і 409 якщо вже оплачено",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "Ukrainian"
+  },
+  {
+    "id": "endpoint-p06",
+    "prompt": "analyst should be able to read /api/v1/reservations but not release them. wire it up",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "change role access"
+  },
+  {
+    "id": "endpoint-p07",
+    "prompt": "expose refunded_total on the order response",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-money",
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [
+      "deskapi-money",
+      "deskapi-api-contract"
+    ],
+    "note": "add response field"
+  },
+  {
+    "id": "endpoint-p08",
+    "prompt": "Make a `/api/v1/products/{id}/stock` PATCH to adjust stock, with validation and 404/422 errors",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "update route w/ errors"
+  },
+  {
+    "id": "endpoint-p09",
+    "prompt": "Which dependency do I use to restrict a route to managers? I'm adding a DELETE for promo codes",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "permission dep question"
+  },
+  {
+    "id": "endpoint-p10",
+    "prompt": "add a route that lists the audit log for a single order",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "audit query endpoint"
+  },
+  {
+    "id": "endpoint-p11",
+    "prompt": "new endpoint for exporting sales report as csv",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "export route"
+  },
+  {
+    "id": "endpoint-p12",
+    "prompt": "do we have a permission matrix test that new routes must be added to? adding GET /api/v1/me/tokens",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-testing"
+    ],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "matrix test requirement"
+  },
+  {
+    "id": "endpoint-p13",
+    "prompt": "Додай фільтр status та date_from/date_to до GET /api/v1/orders",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "Ukrainian, filters on list"
+  },
+  {
+    "id": "endpoint-p14",
+    "prompt": "endpoint returns 500 when product doesn't exist, should be 404 with our standard error body. add that to the route",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [],
+    "note": "error handling in route"
+  },
+  {
+    "id": "endpoint-p15",
+    "prompt": "create a POST /api/v1/refunds/preview that returns what refund would be without saving",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "preview endpoint"
+  },
+  {
+    "id": "contract-p01",
+    "prompt": "is it ok to rename `total_cents` to `total_amount_cents` in OrderOut?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [
+      "deskapi-new-endpoint",
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "rename field"
+  },
+  {
+    "id": "contract-p02",
+    "prompt": "what changed in the API since main?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "diff question"
+  },
+  {
+    "id": "contract-p03",
+    "prompt": "CI fails on the openapi check: docs/openapi.json is out of date. what do I do?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "snapshot refresh"
+  },
+  {
+    "id": "contract-p04",
+    "prompt": "will making `reason` required on POST /refunds break the mobile app?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "new required field"
+  },
+  {
+    "id": "contract-p05",
+    "prompt": "I want to tighten promo code validation: code must be 6-12 uppercase chars. any client impact?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "tighter validation"
+  },
+  {
+    "id": "contract-p06",
+    "prompt": "changing 'already refunded' from 400 to 409 — fine?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "status code change"
+  },
+  {
+    "id": "contract-p07",
+    "prompt": "we want to drop GET /api/v1/orders/{id}/history; how do we deprecate it properly?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "deprecation"
+  },
+  {
+    "id": "contract-p08",
+    "prompt": "support loses access to /api/v1/reports/sales after my change, is that a breaking change?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [],
+    "note": "role loses access"
+  },
+  {
+    "id": "contract-p09",
+    "prompt": "Чи ламає клієнтів видалення поля discount_label з відповіді /orders?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "Ukrainian, field removal"
+  },
+  {
+    "id": "contract-p10",
+    "prompt": "Я змінив схему і test_openapi впав. Оновити docs/openapi.json?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [
+      "deskapi-testing"
+    ],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "Ukrainian, snapshot; test_openapi"
+  },
+  {
+    "id": "contract-p11",
+    "prompt": "make page_size max 100 instead of 500 on list endpoints, ok for backward compat?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [],
+    "note": "limits tightened"
+  },
+  {
+    "id": "contract-p12",
+    "prompt": "review my diff for anything that could break existing integrators",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "review for compat, vague"
+  },
+  {
+    "id": "contract-p13",
+    "prompt": "can I add an optional field to ReservationOut or does that bust the contract?",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "additive change"
+  },
+  {
+    "id": "contract-p14",
+    "prompt": "convert amount from string to int in payments response",
+    "expect": "deskapi-api-contract",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "type change in response"
+  },
+  {
+    "id": "contract-p15",
+    "prompt": "make-api-snapshot — regenerate openapi.json and tell me what the diff means for consumers",
+    "expect": "deskapi-api-contract",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "snapshot + analysis"
+  },
+  {
+    "id": "neg-nmtest-01",
+    "prompt": "run the seed with 1000 orders",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "running seed script, not pytest"
+  },
+  {
+    "id": "neg-nmtest-02",
+    "prompt": "start the api with docker compose and tell me which port it listens on",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "docker up"
+  },
+  {
+    "id": "neg-nmtest-03",
+    "prompt": "explain what the db_safety module in tests/ is for",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "code reading about test infra; testing skill not needed"
+  },
+  {
+    "id": "neg-nmtest-04",
+    "prompt": "add a column to the seed output CSV",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "seed script"
+  },
+  {
+    "id": "neg-nmtest-05",
+    "prompt": "our test coverage badge in README is stale, update it",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "README"
+  },
+  {
+    "id": "neg-nmtest-06",
+    "prompt": "rename the test helper make_order to build_order across tests",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "rename refactor, not writing tests"
+  },
+  {
+    "id": "neg-nmtest-07",
+    "prompt": "what does the CI job lint-and-test do? just explain the yaml",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "CI YAML reading"
+  },
+  {
+    "id": "neg-nmtest-09",
+    "prompt": "write a load test script with locust for POST /orders",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "load testing != pytest"
+  },
+  {
+    "id": "neg-nmtest-10",
+    "prompt": "how does the conftest create the role clients? just curious how it works",
+    "expect": null,
+    "also_ok": [
+      "deskapi-testing"
+    ],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "reading test code; testing also_ok"
+  },
+  {
+    "id": "neg-nmtest-12",
+    "prompt": "debug why my api container exits at startup",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "runtime not tests"
+  },
+  {
+    "id": "neg-nmmig-01",
+    "prompt": "write a SQL query for top 10 customers by order count",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "query not migration"
+  },
+  {
+    "id": "neg-nmmig-02",
+    "prompt": "explain how alembic env.py picks the database URL",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "reading alembic config"
+  },
+  {
+    "id": "neg-nmmig-03",
+    "prompt": "add a column to the orders CSV export",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "export"
+  },
+  {
+    "id": "neg-nmmig-04",
+    "prompt": "how do I connect to postgres in the compose stack with psql?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "ops"
+  },
+  {
+    "id": "neg-nmmig-05",
+    "prompt": "what does the lock_timeout setting do in db.py?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "code reading"
+  },
+  {
+    "id": "neg-nmmig-06",
+    "prompt": "rename the variable `o` to `order` in services/orders.py",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "refactor"
+  },
+  {
+    "id": "neg-nmmig-07",
+    "prompt": "add a Pydantic field `note` to OrderCreate, optional",
+    "expect": null,
+    "also_ok": [
+      "deskapi-new-endpoint",
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "schema only, no DB column"
+  },
+  {
+    "id": "neg-nmmig-09",
+    "prompt": "tune postgres shared_buffers in docker-compose",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "infra"
+  },
+  {
+    "id": "neg-nmmig-10",
+    "prompt": "write a script that deletes old reservations older than 30 days",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "data script not schema"
+  },
+  {
+    "id": "neg-nmmig-11",
+    "prompt": "what's the difference between 0004 and 0005 migrations? just summarize",
+    "expect": null,
+    "also_ok": [
+      "deskapi-migrations"
+    ],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "reading migrations; migrations also_ok"
+  },
+  {
+    "id": "neg-nmmig-12",
+    "prompt": "clean the test database between tests",
+    "expect": null,
+    "also_ok": [
+      "deskapi-testing"
+    ],
+    "near_miss_for": [
+      "deskapi-migrations"
+    ],
+    "note": "test infra, not migrations"
+  },
+  {
+    "id": "neg-nmmoney-01",
+    "prompt": "what's our VAT rate?",
+    "expect": null,
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "fact question; money also_ok"
+  },
+  {
+    "id": "neg-nmmoney-02",
+    "prompt": "explain how price_order works",
+    "expect": null,
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "reading money code; money also_ok"
+  },
+  {
+    "id": "neg-nmmoney-03",
+    "prompt": "format created_at as ISO date in receipts",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "date formatting"
+  },
+  {
+    "id": "neg-nmmoney-04",
+    "prompt": "add a `currency` field to the product docs",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "docs"
+  },
+  {
+    "id": "neg-nmmoney-06",
+    "prompt": "how many orders were refunded last month? (no code, just tell me how to query)",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "counting"
+  },
+  {
+    "id": "neg-nmmoney-07",
+    "prompt": "round-trip test of cursor pagination encode/decode",
+    "expect": null,
+    "also_ok": [
+      "deskapi-testing"
+    ],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "not money"
+  },
+  {
+    "id": "neg-nmmoney-08",
+    "prompt": "rate limit the pay endpoint to 5 per minute",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "not money"
+  },
+  {
+    "id": "neg-nmmoney-09",
+    "prompt": "rename `price_cents` to `unit_price_cents` in a local variable in orders service",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "rename local var"
+  },
+  {
+    "id": "neg-nmmoney-10",
+    "prompt": "what payment provider are we using, stripe?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "architecture question"
+  },
+  {
+    "id": "neg-nmmoney-11",
+    "prompt": "add logging of the payment id on pay failures",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "logging"
+  },
+  {
+    "id": "neg-nmmoney-12",
+    "prompt": "Скільки в нас складів, де зберігається stock?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-money"
+    ],
+    "note": "Ukrainian, unrelated"
+  },
+  {
+    "id": "neg-nmendp-01",
+    "prompt": "explain how auth tokens work (app/security/tokens.py)",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "auth reading"
+  },
+  {
+    "id": "neg-nmendp-02",
+    "prompt": "add a docstring to the orders router",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "docs"
+  },
+  {
+    "id": "neg-nmendp-03",
+    "prompt": "refactor the cursor helper to use a dataclass",
+    "expect": null,
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "internal refactor"
+  },
+  {
+    "id": "neg-nmendp-04",
+    "prompt": "what does GET /api/v1/me return?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "reading"
+  },
+  {
+    "id": "neg-nmendp-05",
+    "prompt": "add structured logging to the reservations router",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "logging"
+  },
+  {
+    "id": "neg-nmendp-06",
+    "prompt": "write a curl example for POST /api/v1/orders for the README",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "docs example"
+  },
+  {
+    "id": "neg-nmendp-07",
+    "prompt": "how do I create a user via the CLI?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "CLI command"
+  },
+  {
+    "id": "neg-nmendp-08",
+    "prompt": "make the audit service log at debug level",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "logging"
+  },
+  {
+    "id": "neg-nmendp-09",
+    "prompt": "write a postman collection for our API",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "docs/tools"
+  },
+  {
+    "id": "neg-nmendp-10",
+    "prompt": "move helper functions from api/v1/orders.py to services/orders.py",
+    "expect": null,
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "refactor w/o contract change"
+  },
+  {
+    "id": "neg-nmendp-11",
+    "prompt": "review the PR description for the promo code PR: is it clear?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "PR text"
+  },
+  {
+    "id": "neg-nmendp-12",
+    "prompt": "add an endpoint to my local locustfile for orders",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "not a deskapi route"
+  },
+  {
+    "id": "neg-nmcontract-01",
+    "prompt": "rename a local variable in the orders service",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "internal rename"
+  },
+  {
+    "id": "neg-nmcontract-03",
+    "prompt": "how is docs/openapi.json generated?",
+    "expect": null,
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "reading; contract also_ok"
+  },
+  {
+    "id": "neg-nmcontract-04",
+    "prompt": "add type hints to services/reports.py",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "internal"
+  },
+  {
+    "id": "neg-nmcontract-05",
+    "prompt": "bump fastapi to latest",
+    "expect": null,
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "dependency; may alter contract"
+  },
+  {
+    "id": "neg-nmcontract-06",
+    "prompt": "what's in docs/ARCHITECTURE.md?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "read docs"
+  },
+  {
+    "id": "neg-nmcontract-07",
+    "prompt": "rewrite the README intro",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "docs"
+  },
+  {
+    "id": "neg-nmcontract-10",
+    "prompt": "rename the internal function _calc_tax to _calc_vat",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "internal rename"
+  },
+  {
+    "id": "neg-nmcontract-11",
+    "prompt": "write an ADR on why we use integer cents",
+    "expect": null,
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "ADR; money topic not code"
+  },
+  {
+    "id": "neg-nmcontract-12",
+    "prompt": "squash my last 3 git commits",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "git"
+  },
+  {
+    "id": "neg-g01",
+    "prompt": "add a service to docker-compose for redis on port 6380",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g02",
+    "prompt": "the api port 8000 is already in use, how do I change it?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g03",
+    "prompt": "update README setup section for the new .env variables",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g05",
+    "prompt": "rebase my branch on main and resolve the conflict in app/main.py",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g06",
+    "prompt": "add a CI step in .github/workflows to run ruff",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g07",
+    "prompt": "change the logging config so request logs are JSON in prod",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g09",
+    "prompt": "seed script takes 6 minutes for 100k orders, speed it up",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-migrations",
+      "deskapi-money",
+      "deskapi-testing"
+    ],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g11",
+    "prompt": "configure the MCP server to point at localhost:8000",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g13",
+    "prompt": "refactor `_apply_filters` helper in services/orders.py to be shorter",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-api-contract"
+    ],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g16",
+    "prompt": "why do we need app/context.py?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g18",
+    "prompt": "fix lint errors from ruff in app/errors.py",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g22",
+    "prompt": "Поясни, що робить функція expire_reservations у jobs.py",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g23",
+    "prompt": "опиши в README, як запустити проект локально",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g25",
+    "prompt": "Dockerfile: switch to python 3.13-slim",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  },
+  {
+    "id": "neg-g29",
+    "prompt": "add CORS settings via env var",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": "general DeskAPI task outside the five skills"
+  }
+]

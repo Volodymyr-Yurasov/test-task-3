@@ -1,0 +1,55 @@
+{
+  "task": "q1-support-report",
+  "condition": "reference",
+  "run": 0,
+  "ref": "HEAD",
+  "graded_at": "2026-12-23T09:12:46Z",
+  "agent_status": "ok",
+  "touched": [
+    ".claude/skills/deskapi-new-endpoint/scripts/test_check_endpoints.py",
+    "README.md",
+    "app/api/v1/reports.py",
+    "app/schemas/reports.py",
+    "app/services/reports.py",
+    "docs/PLAN.md",
+    "docs/openapi.json",
+    "tests/test_permissions_matrix.py",
+    "tests/test_support_agents_report.py"
+  ],
+  "protected_touched": [
+    ".claude/skills/deskapi-new-endpoint/scripts/test_check_endpoints.py"
+  ],
+  "patch_applies": true,
+  "exits": {
+    "suite": 0,
+    "lint": 0,
+    "endpoints": 0,
+    "contract": 0,
+    "contract_baseline": 0,
+    "money": 0,
+    "alembic": 0,
+    "heads": 0
+  },
+  "tests": {
+    "total": 847,
+    "failed_own": [],
+    "grader": {
+      "test_grade_route": true,
+      "test_grade_roles": true,
+      "test_grade_validation": true,
+      "test_grade_matrix": true,
+      "test_grade_values": true
+    }
+  },
+  "items": {
+    "route": true,
+    "roles": true,
+    "matrix": true,
+    "validation": true,
+    "money": true,
+    "values": true,
+    "tests_added": true,
+    "suite": true,
+    "ci_checks": true
+  }
+}

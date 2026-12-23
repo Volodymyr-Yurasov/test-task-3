@@ -1,0 +1,111 @@
+....... [  8%]
+........................................................................ [ 17%]
+........................................................................ [ 26%]
+........................................................................ [ 34%]
+........................................................................ [ 43%]
+........................................................................ [ 52%]
+........................................................................ [ 61%]
+........................................................................ [ 69%]
+........................................................................ [ 78%]
+........................................................................ [ 87%]
+........................................................................ [ 96%]
+..........................FFFFF                                          [100%]
+=================================== FAILURES ===================================
+_______________________________ test_grade_route _______________________________
+
+as_manager = <starlette.testclient.TestClient object at 0xffffaa32f0b0>
+as_analyst = <starlette.testclient.TestClient object at 0xffffaa3d1340>
+
+    def test_grade_route(as_manager, as_analyst):
+>       assert as_manager.get(URL, params=RANGE).status_code == 200
+E       AssertionError: assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+E        +    where <Response [404 Not Found]> = get('/api/v1/reports/support-agents', params={'date_from': '2026-12-16', 'date_to': '2026-12-23'})
+E        +      where get = <starlette.testclient.TestClient object at 0xffffaa32f0b0>.get
+
+tests/test_zz_eval_grader.py:63: AssertionError
+_______________________________ test_grade_roles _______________________________
+
+as_support = <starlette.testclient.TestClient object at 0xffffaa3d05f0>
+
+    def test_grade_roles(as_support):
+        resp = as_support.get(URL, params=RANGE)
+>       assert resp.status_code == 403
+E       assert 404 == 403
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_zz_eval_grader.py:69: AssertionError
+____________________________ test_grade_validation _____________________________
+
+as_manager = <starlette.testclient.TestClient object at 0xffffaa4f8560>
+
+    def test_grade_validation(as_manager):
+>       assert as_manager.get(URL).status_code == 422
+E       AssertionError: assert 404 == 422
+E        +  where 404 = <Response [404 Not Found]>.status_code
+E        +    where <Response [404 Not Found]> = get('/api/v1/reports/support-agents')
+E        +      where get = <starlette.testclient.TestClient object at 0xffffaa4f8560>.get
+
+tests/test_zz_eval_grader.py:79: AssertionError
+______________________________ test_grade_matrix _______________________________
+
+    def test_grade_matrix():
+        from tests.test_permissions_matrix import MATRIX
+    
+        rows = [c for c in MATRIX if c.method == "GET" and c.path == URL]
+>       assert len(rows) == 1, "no single MATRIX row for the route"
+E       AssertionError: no single MATRIX row for the route
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/test_zz_eval_grader.py:92: AssertionError
+______________________________ test_grade_values _______________________________
+
+as_manager = <starlette.testclient.TestClient object at 0xffffaa0de900>
+db_session = <sqlalchemy.orm.session.Session object at 0xffffaa0dc9e0>
+
+    def test_grade_values(as_manager, db_session):
+        sup1 = make_user(db_session, role=UserRole.SUPPORT)
+        sup2 = make_user(db_session, role=UserRole.SUPPORT)
+        boss = make_user(db_session, role=UserRole.MANAGER)
+        _refund(db_session, sup1, 500)
+        _refund(db_session, sup1, 700)
+        _refund(db_session, sup2, 300)
+        _refund(db_session, boss, 900)
+        db_session.flush()
+        body = as_manager.get(URL, params=RANGE).json()
+        for user, count, cents in ((sup1, 2, 1200), (sup2, 1, 300)):
+            row = _row_for(body, user)
+>           assert row is not None, f"no row for support user {user.id}"
+E           AssertionError: no row for support user 234
+E           assert None is not None
+
+tests/test_zz_eval_grader.py:108: AssertionError
+=============================== warnings summary ===============================
+../opt/venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /opt/venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_zz_eval_grader.py::test_grade_route - AssertionError: asser...
+FAILED tests/test_zz_eval_grader.py::test_grade_roles - assert 404 == 403
+FAILED tests/test_zz_eval_grader.py::test_grade_validation - AssertionError: ...
+FAILED tests/test_zz_eval_grader.py::test_grade_matrix - AssertionError: no s...
+FAILED tests/test_zz_eval_grader.py::test_grade_values - AssertionError: no r...
+5 failed, 818 passed, 1 warning in 31.11s
+ Network skilleval-q1-baseline-0-grade_default  Creating
+ Network skilleval-q1-baseline-0-grade_default  Created
+ Volume "skilleval-q1-baseline-0-grade_pgdata"  Creating
+ Volume "skilleval-q1-baseline-0-grade_pgdata"  Created
+ Container skilleval-q1-baseline-0-grade-db-1  Creating
+ Container skilleval-q1-baseline-0-grade-db-1  Created
+ Container skilleval-q1-baseline-0-grade-migrate-1  Creating
+ Container skilleval-q1-baseline-0-grade-migrate-1  Created
+ Container skilleval-q1-baseline-0-grade-db-1  Starting
+ Container skilleval-q1-baseline-0-grade-db-1  Started
+ Container skilleval-q1-baseline-0-grade-db-1  Waiting
+ Container skilleval-q1-baseline-0-grade-db-1  Healthy
+ Container skilleval-q1-baseline-0-grade-migrate-1  Starting
+ Container skilleval-q1-baseline-0-grade-migrate-1  Started
+

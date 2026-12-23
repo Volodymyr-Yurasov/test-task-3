@@ -1,6 +1,6 @@
 ---
 name: deskapi-new-endpoint
-description: Add or change a DeskAPI REST endpoint or new route (under /api/v1, e.g. a new report, list or action, exposing data in the API, or a field added to a response) - deciding which roles may call it, request/response schemas, service logic, errors, audit, pagination, permission-matrix tests and the OpenAPI docs. Use it for any new or changed route, even a small read-only one; it has file templates and a checker that compares each route's roles with the permission matrix. Not for money arithmetic (deskapi-money), migrations (deskapi-migrations) or only running tests (deskapi-testing).
+description: Add or change a DeskAPI REST endpoint or new route (under /api/v1, e.g. a new report, list or action, exposing data in the API, or a field added to a response) - deciding which roles may call it, request/response schemas, service logic, errors, audit, pagination, permission-matrix tests and the OpenAPI docs. Use it for any new or changed route, even a small read-only one, and for questions about the route conventions that come up while adding or changing one (which dependency limits it to a role, how to return an error such as a 409, where the audit entry is written, how list pagination works, whether the permission-matrix test must list it); it has file templates and a checker that compares each route's roles with the permission matrix. Not for money arithmetic (deskapi-money), migrations (deskapi-migrations) or only running tests (deskapi-testing).
 ---
 
 # New DeskAPI endpoint

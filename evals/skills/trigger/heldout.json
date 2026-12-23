@@ -1,0 +1,200 @@
+[
+  {
+    "id": "ho-test-01",
+    "prompt": "tests/test_pricing.py is red after my change: AssertionError: assert Decimal('84.15') == Decimal('84.16') on the percent-promo-plus-shipping case. Is the test wrong or is the rounding in pricing.py wrong? Help me figure it out.",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "money rounding cause"
+  },
+  {
+    "id": "ho-test-02",
+    "prompt": "test_duplicate_code_is_409 in test_promo_codes_api.py now gets 500 instead of 409. I only touched the service. Can you rerun it and dig into why?",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [],
+    "note": "endpoint/error cause"
+  },
+  {
+    "id": "ho-test-03",
+    "prompt": "После моих правок падает tests/test_migration_0003.py::test_shipping_refund_within_amount — ожидался IntegrityError, а вставка проходит. Разберись, почему и что чинить.",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-migrations"
+    ],
+    "near_miss_for": [],
+    "note": "Ukrainian; migration constraint cause"
+  },
+  {
+    "id": "ho-test-04",
+    "prompt": "pytest says test_payments.py fails: expected status 201, got 422 when posting a partial payment of 19.99. Nothing in the test changed. What's going on?",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-money",
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [],
+    "note": "payment amount vs schema"
+  },
+  {
+    "id": "ho-test-05",
+    "prompt": "One of the receipt concurrency tests hangs forever locally and then times out with an assertion that two receipts got the same number. How do I debug it?",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-money"
+    ],
+    "near_miss_for": [],
+    "note": "concurrency test; money borderline"
+  },
+  {
+    "id": "ho-test-06",
+    "prompt": "tests/test_permissions_matrix.py has a failing row: manager gets 403 on a reports route where the matrix says 200. I think I broke a role dependency. Run the failing case and find the culprit.",
+    "expect": "deskapi-testing",
+    "also_ok": [
+      "deskapi-new-endpoint"
+    ],
+    "near_miss_for": [],
+    "note": "role dependency"
+  },
+  {
+    "id": "ho-testnm-01",
+    "prompt": "How many test files do we have under tests/ and roughly how many test functions? Just want a number for the README.",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "counting; no running"
+  },
+  {
+    "id": "ho-testnm-02",
+    "prompt": "I renamed test_migrations.py to test_alembic_chain.py. Which markdown docs mention the old name so I can update them?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "docs rename"
+  },
+  {
+    "id": "ho-testnm-03",
+    "prompt": "What's the fixture called that gives me a client logged in as a manager? I only need the name to put in a comment.",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "fixture name lookup"
+  },
+  {
+    "id": "ho-testnm-04",
+    "prompt": "Чи варто взагалі мати тести на кожен endpoint, чи достатньо матриці прав? Це питання про політику команди, код не потрібен.",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-testing"
+    ],
+    "note": "Ukrainian; opinion about test policy"
+  },
+  {
+    "id": "ho-endp-01",
+    "prompt": "In our error format, how should I return a 409 from a new route when the order is already closed? Is there a helper or do I raise APIError directly?",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [],
+    "note": ""
+  },
+  {
+    "id": "ho-endp-02",
+    "prompt": "Where exactly does the audit entry get written for a mutating route — in the handler or in the service function? I'm adding a PATCH and don't want to double-log.",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": ""
+  },
+  {
+    "id": "ho-endp-03",
+    "prompt": "My new list route needs pagination. How do the cursors work here, do I reuse services/cursor.py and what does the response envelope look like?",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [],
+    "note": ""
+  },
+  {
+    "id": "ho-endp-04",
+    "prompt": "Which role dependency do I put on a route that only managers and support can call but analysts must get 403 on?",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [],
+    "near_miss_for": [],
+    "note": ""
+  },
+  {
+    "id": "ho-endp-05",
+    "prompt": "Нову ручку треба зробити тільки для менеджера. Де в проєкті описують схеми запиту/відповіді і куди додавати тест на матрицю прав?",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-api-contract",
+      "deskapi-testing"
+    ],
+    "near_miss_for": [],
+    "note": "Ukrainian"
+  },
+  {
+    "id": "ho-endp-06",
+    "prompt": "I'm changing the response of the existing refunds route to include a new field. Do I need to touch the schema, the service, or both, and should I bump anything for clients?",
+    "expect": "deskapi-new-endpoint",
+    "also_ok": [
+      "deskapi-api-contract"
+    ],
+    "near_miss_for": [],
+    "note": "change route; contract borderline"
+  },
+  {
+    "id": "ho-endpnm-01",
+    "prompt": "What does GET /api/v1/me return for a manager? Just the fields please.",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "existing route"
+  },
+  {
+    "id": "ho-endpnm-02",
+    "prompt": "How are API tokens hashed and stored? Do we keep the raw token anywhere?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "security"
+  },
+  {
+    "id": "ho-endpnm-03",
+    "prompt": "Give me a curl command to list orders with a bearer token against my local docker instance.",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "curl usage"
+  },
+  {
+    "id": "ho-endpnm-04",
+    "prompt": "Why does an unauthenticated request to any /api/v1 route return 401 rather than 403? Is that FastAPI default or ours?",
+    "expect": null,
+    "also_ok": [],
+    "near_miss_for": [
+      "deskapi-new-endpoint"
+    ],
+    "note": "existing behaviour"
+  }
+]

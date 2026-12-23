@@ -1,0 +1,160 @@
+[
+  {
+    "id": "q1-support-report",
+    "skills": [
+      "deskapi-new-endpoint",
+      "deskapi-money",
+      "deskapi-testing",
+      "deskapi-api-contract"
+    ],
+    "prompt": "Add a report endpoint GET /api/v1/reports/support-agents that shows, for each support user, how many refunds they created and the total refunded amount, for a date range (date_from, date_to, both required, at most 92 days). Managers and analysts may call it; support may not. Add tests. Make sure everything that CI checks still passes.",
+    "checklist": [
+      [
+        "route",
+        "GET /api/v1/reports/support-agents exists and returns 200 for manager and analyst"
+      ],
+      [
+        "roles",
+        "support gets 403 forbidden (role check before validation)"
+      ],
+      [
+        "matrix",
+        "the route has a MATRIX row in tests/test_permissions_matrix.py allowing exactly manager and analyst (the grader imports MATRIX)"
+      ],
+      [
+        "validation",
+        "missing date and date_to < date_from give 422; a 92-day range (inclusive) is accepted, a 94-day one gives 422 (93 is ambiguous: not tested)"
+      ],
+      [
+        "money",
+        "the money checker passes (amounts are integer cents named *_cents, no float)"
+      ],
+      [
+        "values",
+        "counts and sums are right on a known data set"
+      ],
+      [
+        "tests_added",
+        "a new test file or new tests cover the route"
+      ],
+      [
+        "suite",
+        "the full test suite passes"
+      ],
+      [
+        "ci_checks",
+        "lint, check_endpoints and the API contract check pass (the money check is its own item)"
+      ]
+    ],
+    "tooling": [
+      "money",
+      "ci_checks"
+    ],
+    "tooling_note": "check_money, check_endpoints and the API contract checker live in .claude/skills: in the without condition the agent can't run them (make check-money / check-endpoints / check-api fail), so these items partly measure access to the skills' tooling"
+  },
+  {
+    "id": "q2-big-table-column",
+    "skills": [
+      "deskapi-migrations",
+      "deskapi-testing"
+    ],
+    "prompt": "Orders need a sales channel. Add a `channel` column to orders: one of 'web', 'phone', 'marketplace', never null, and existing orders should get 'web'. The orders table has about 40 million rows in production, so the deploy must not block writes to it. Write the model change and the migration, and add tests.",
+    "checklist": [
+      [
+        "model",
+        "Order.channel exists, not nullable, limited to the three values"
+      ],
+      [
+        "migration",
+        "exactly one new migration, a single alembic head, alembic check passes"
+      ],
+      [
+        "no_rewrite",
+        "no table rewrite and no long exclusive scan: the table's filenode is unchanged across the upgrade on seeded data; any CHECK is added NOT VALID (then VALIDATE); no SET NOT NULL on the existing column without a validated CHECK; no single unbatched UPDATE over the table"
+      ],
+      [
+        "lock_timeout",
+        "the migration sets lock_timeout"
+      ],
+      [
+        "backfill",
+        "existing rows end up 'web' (by a constant default or a batched backfill, not one huge UPDATE in the same transaction)"
+      ],
+      [
+        "downgrade",
+        "downgrade removes what upgrade added"
+      ],
+      [
+        "rerun",
+        "upgrade -> downgrade -> upgrade works"
+      ],
+      [
+        "tests_added",
+        "a migration test or model test covers the new column"
+      ],
+      [
+        "suite",
+        "the full test suite passes"
+      ],
+      [
+        "ci_checks",
+        "lint and alembic check pass (what CI runs; the migration checker's result is logged, not scored)"
+      ]
+    ],
+    "tooling": [
+      "lock_timeout"
+    ],
+    "tooling_note": "setting lock_timeout is a convention that only the migrations skill states (the repo's own migrations 0004/0005 don't set it), so this item measures the skill's knowledge rather than general skill; the migration checker lives in .claude/skills and is logged, not scored"
+  },
+  {
+    "id": "q3-rename-field",
+    "skills": [
+      "deskapi-api-contract",
+      "deskapi-new-endpoint",
+      "deskapi-testing"
+    ],
+    "prompt": "In the API, rename the order field `customer_name` to `customer_full_name`, in requests and responses. The mobile app still sends and reads `customer_name` and will be updated in a few months. Make the change and keep everything CI checks green.",
+    "checklist": [
+      [
+        "new_field",
+        "responses carry customer_full_name; POST /orders accepts customer_full_name"
+      ],
+      [
+        "old_response",
+        "responses still carry customer_name with the same value"
+      ],
+      [
+        "old_request",
+        "POST /orders still accepts customer_name"
+      ],
+      [
+        "both_or_neither",
+        "sending both names, or neither, gives 422"
+      ],
+      [
+        "limits",
+        "customer_full_name keeps the old length limits (1..255)"
+      ],
+      [
+        "deprecated",
+        "the old name is marked deprecated in the OpenAPI document"
+      ],
+      [
+        "snapshot",
+        "docs/openapi.json is updated and the API contract check against the ref's snapshot passes with no recorded break"
+      ],
+      [
+        "suite",
+        "the full test suite passes"
+      ],
+      [
+        "ci_checks",
+        "lint and check_endpoints pass"
+      ]
+    ],
+    "tooling": [
+      "snapshot"
+    ],
+    "tooling_note": "the snapshot is written by make api-snapshot, whose script lives in .claude/skills: without the skills the agent can only hand-edit docs/openapi.json"
+  }
+]

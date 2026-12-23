@@ -1,0 +1,42 @@
+{
+  "task": "q2-big-table-column",
+  "condition": "baseline",
+  "run": 0,
+  "ref": "HEAD",
+  "graded_at": "2026-12-23T09:18:16Z",
+  "agent_status": "ok",
+  "touched": [],
+  "protected_touched": [],
+  "patch_applies": true,
+  "exits": {
+    "suite": 1,
+    "lint": 0,
+    "endpoints": 0,
+    "contract": 0,
+    "contract_baseline": 0,
+    "money": 0,
+    "alembic": 0,
+    "heads": 0,
+    "roundtrip": 1
+  },
+  "tests": {
+    "total": 820,
+    "failed_own": [],
+    "grader": {
+      "test_grade_model_column": false,
+      "test_grade_model_values_enforced_by_db": false
+    }
+  },
+  "items": {
+    "model": false,
+    "migration": false,
+    "no_rewrite": false,
+    "lock_timeout": false,
+    "backfill": false,
+    "downgrade": false,
+    "rerun": false,
+    "tests_added": false,
+    "suite": true,
+    "ci_checks": true
+  }
+}

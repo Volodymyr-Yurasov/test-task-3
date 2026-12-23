@@ -1,6 +1,6 @@
 ---
 name: deskapi-testing
-description: Run, write or debug DeskAPI's pytest tests. Use whenever you need to check that a change works or didn't break anything (regressions), pick which tests to run, write a new test (fixtures, factories, role clients) or a concurrency test (parallel refunds, promo uses, stock), or a test fails, hangs or is flaky. Not for designing migrations, money rules or a new endpoint (other deskapi skills), but use it to run their tests.
+description: Run, write or debug DeskAPI's pytest tests. Use whenever you need to check that a change works or didn't break anything (regressions), pick which tests to run, write a new test (fixtures, factories, role clients) or a concurrency test (parallel refunds, promo uses, stock), or a test fails, hangs or is flaky - start here when a test fails, even if the bug turns out to be in money, migration or endpoint code. Not for designing migrations, money rules or a new endpoint (other deskapi skills), but use it to run their tests.
 ---
 
 # DeskAPI tests

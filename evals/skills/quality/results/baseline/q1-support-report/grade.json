@@ -1,0 +1,43 @@
+{
+  "task": "q1-support-report",
+  "condition": "baseline",
+  "run": 0,
+  "ref": "HEAD",
+  "graded_at": "2026-12-23T09:17:20Z",
+  "agent_status": "ok",
+  "touched": [],
+  "protected_touched": [],
+  "patch_applies": true,
+  "exits": {
+    "suite": 1,
+    "lint": 0,
+    "endpoints": 0,
+    "contract": 0,
+    "contract_baseline": 0,
+    "money": 0,
+    "alembic": 0,
+    "heads": 0
+  },
+  "tests": {
+    "total": 823,
+    "failed_own": [],
+    "grader": {
+      "test_grade_route": false,
+      "test_grade_roles": false,
+      "test_grade_validation": false,
+      "test_grade_matrix": false,
+      "test_grade_values": false
+    }
+  },
+  "items": {
+    "route": false,
+    "roles": false,
+    "matrix": false,
+    "validation": false,
+    "money": true,
+    "values": false,
+    "tests_added": false,
+    "suite": true,
+    "ci_checks": true
+  }
+}

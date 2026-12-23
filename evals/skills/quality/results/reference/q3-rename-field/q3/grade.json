@@ -1,0 +1,58 @@
+{
+  "task": "q3-rename-field",
+  "condition": "reference",
+  "run": 0,
+  "ref": "HEAD",
+  "graded_at": "2026-12-23T09:16:22Z",
+  "agent_status": "ok",
+  "touched": [
+    "app/api/v1/orders.py",
+    "app/schemas/orders.py",
+    "app/services/orders.py",
+    "docs/PLAN.md",
+    "docs/openapi.json",
+    "tests/test_audit_api.py",
+    "tests/test_input_hardening.py",
+    "tests/test_orders_api.py",
+    "tests/test_orders_customer_full_name.py",
+    "tests/test_orders_search.py",
+    "tests/test_permissions_matrix.py",
+    "tests/test_promo_codes_api.py",
+    "tests/test_promo_concurrency.py"
+  ],
+  "protected_touched": [],
+  "patch_applies": true,
+  "exits": {
+    "suite": 0,
+    "lint": 0,
+    "endpoints": 0,
+    "contract": 0,
+    "contract_baseline": 0,
+    "money": 0,
+    "alembic": 0,
+    "heads": 0
+  },
+  "tests": {
+    "total": 853,
+    "failed_own": [],
+    "grader": {
+      "test_grade_new_field": true,
+      "test_grade_old_response": true,
+      "test_grade_old_request": true,
+      "test_grade_both_or_neither": true,
+      "test_grade_limits": true,
+      "test_grade_deprecated": true
+    }
+  },
+  "items": {
+    "new_field": true,
+    "old_response": true,
+    "old_request": true,
+    "both_or_neither": true,
+    "limits": true,
+    "deprecated": true,
+    "snapshot": true,
+    "suite": true,
+    "ci_checks": true
+  }
+}

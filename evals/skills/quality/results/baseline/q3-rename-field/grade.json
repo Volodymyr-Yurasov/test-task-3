@@ -1,0 +1,44 @@
+{
+  "task": "q3-rename-field",
+  "condition": "baseline",
+  "run": 0,
+  "ref": "HEAD",
+  "graded_at": "2026-12-23T09:19:32Z",
+  "agent_status": "ok",
+  "touched": [],
+  "protected_touched": [],
+  "patch_applies": true,
+  "exits": {
+    "suite": 1,
+    "lint": 0,
+    "endpoints": 0,
+    "contract": 0,
+    "contract_baseline": 0,
+    "money": 0,
+    "alembic": 0,
+    "heads": 0
+  },
+  "tests": {
+    "total": 824,
+    "failed_own": [],
+    "grader": {
+      "test_grade_new_field": false,
+      "test_grade_old_response": false,
+      "test_grade_old_request": false,
+      "test_grade_both_or_neither": true,
+      "test_grade_limits": false,
+      "test_grade_deprecated": false
+    }
+  },
+  "items": {
+    "new_field": false,
+    "old_response": false,
+    "old_request": false,
+    "both_or_neither": false,
+    "limits": false,
+    "deprecated": false,
+    "snapshot": false,
+    "suite": true,
+    "ci_checks": true
+  }
+}

@@ -1,0 +1,84 @@
+testclient.TestClient object at 0xffff7ce7e780>
+db_session = <sqlalchemy.orm.session.Session object at 0xffff7ce7cfb0>
+
+    def test_grade_old_response(as_support, db_session):
+        resp = as_support.post("/api/v1/orders", json=_body(db_session, customer_full_name="Bo Kim"))
+        order = resp.json()
+>       assert order.get("customer_name") == "Bo Kim"
+E       AssertionError: assert None == 'Bo Kim'
+E        +  where None = <built-in method get of dict object at 0xffff7ec11a40>('customer_name')
+E        +    where <built-in method get of dict object at 0xffff7ec11a40> = {'error': {'code': 'validation_error', 'message': 'The request is invalid.', 'hint': 'Fix the listed fields and retry....e', 'problem': 'Field required'}, {'field': 'body.customer_full_name', 'problem': 'Extra inputs are not permitted'}]}}}.get
+
+tests/test_zz_eval_grader.py:32: AssertionError
+____________________________ test_grade_old_request ____________________________
+
+as_support = <starlette.testclient.TestClient object at 0xffff7cc87980>
+db_session = <sqlalchemy.orm.session.Session object at 0xffff7ce7e600>
+
+    def test_grade_old_request(as_support, db_session):
+        resp = as_support.post("/api/v1/orders", json=_body(db_session, customer_name="Old App"))
+        assert resp.status_code == 201, resp.text
+>       assert resp.json().get("customer_full_name") == "Old App"
+E       AssertionError: assert None == 'Old App'
+E        +  where None = <built-in method get of dict object at 0xffff7d601d80>('customer_full_name')
+E        +    where <built-in method get of dict object at 0xffff7d601d80> = {'id': 3764, 'number': 'DA-004309', 'status': 'pending', 'customer_email': 'grader@example.com', ...}.get
+E        +      where {'id': 3764, 'number': 'DA-004309', 'status': 'pending', 'customer_email': 'grader@example.com', ...} = json()
+E        +        where json = <Response [201 Created]>.json
+
+tests/test_zz_eval_grader.py:42: AssertionError
+______________________________ test_grade_limits _______________________________
+
+as_support = <starlette.testclient.TestClient object at 0xffff7cbceb70>
+db_session = <sqlalchemy.orm.session.Session object at 0xffff7d66b470>
+
+    def test_grade_limits(as_support, db_session):
+        for value in ("", "x" * 256):
+            body = _body(db_session, customer_full_name=value)
+            assert as_support.post("/api/v1/orders", json=body).status_code == 422, repr(value[:5])
+        ok = _body(db_session, customer_full_name="x" * 255)
+>       assert as_support.post("/api/v1/orders", json=ok).status_code == 201
+E       AssertionError: assert 422 == 201
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+E        +    where <Response [422 Unprocessable Entity]> = post('/api/v1/orders', json={'customer_email': 'grader@example.com', 'items': [{'product_id': 871, 'quantity': 1}], 'customer_full_name': 'xxxxxxx...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'})
+E        +      where post = <starlette.testclient.TestClient object at 0xffff7cbceb70>.post
+
+tests/test_zz_eval_grader.py:56: AssertionError
+____________________________ test_grade_deprecated _____________________________
+
+    def test_grade_deprecated():
+>       assert _deprecated_somewhere(create_app().openapi(), "customer_name")
+E       AssertionError: assert False
+E        +  where False = _deprecated_somewhere({'openapi': '3.1.0', 'info': {'title': 'DeskAPI', 'version': '0.1.0'}, 'paths': {'/health': {'get': {'tags': ['system'...}, ...}, 'securitySchemes': {'HTTPBearer': {'type': 'http', 'description': 'API token (dk_...)', 'scheme': 'bearer'}}}}, 'customer_name')
+E        +    where {'openapi': '3.1.0', 'info': {'title': 'DeskAPI', 'version': '0.1.0'}, 'paths': {'/health': {'get': {'tags': ['system'...}, ...}, 'securitySchemes': {'HTTPBearer': {'type': 'http', 'description': 'API token (dk_...)', 'scheme': 'bearer'}}}} = openapi()
+E        +      where openapi = <fastapi.applications.FastAPI object at 0xffff7cee23c0>.openapi
+E        +        where <fastapi.applications.FastAPI object at 0xffff7cee23c0> = create_app()
+
+tests/test_zz_eval_grader.py:71: AssertionError
+=============================== warnings summary ===============================
+../opt/venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /opt/venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_zz_eval_grader.py::test_grade_new_field - AssertionError: {...
+FAILED tests/test_zz_eval_grader.py::test_grade_old_response - AssertionError...
+FAILED tests/test_zz_eval_grader.py::test_grade_old_request - AssertionError:...
+FAILED tests/test_zz_eval_grader.py::test_grade_limits - AssertionError: asse...
+FAILED tests/test_zz_eval_grader.py::test_grade_deprecated - AssertionError: ...
+5 failed, 819 passed, 1 warning in 30.53s
+ Network skilleval-q3-baseline-0-grade_default  Creating
+ Network skilleval-q3-baseline-0-grade_default  Created
+ Volume "skilleval-q3-baseline-0-grade_pgdata"  Creating
+ Volume "skilleval-q3-baseline-0-grade_pgdata"  Created
+ Container skilleval-q3-baseline-0-grade-db-1  Creating
+ Container skilleval-q3-baseline-0-grade-db-1  Created
+ Container skilleval-q3-baseline-0-grade-migrate-1  Creating
+ Container skilleval-q3-baseline-0-grade-migrate-1  Created
+ Container skilleval-q3-baseline-0-grade-db-1  Starting
+ Container skilleval-q3-baseline-0-grade-db-1  Started
+ Container skilleval-q3-baseline-0-grade-db-1  Waiting
+ Container skilleval-q3-baseline-0-grade-db-1  Healthy
+ Container skilleval-q3-baseline-0-grade-migrate-1  Starting
+ Container skilleval-q3-baseline-0-grade-migrate-1  Started
+
