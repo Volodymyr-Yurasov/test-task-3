@@ -125,7 +125,8 @@ The same settings file keeps the agent on the MCP server and away from secrets:
 - **Ask rules:** `curl`, `wget`, `http`, `https`, `xh` and `nc` prompt first.
 - **Write tools:** `deskapi-mcp` marks `refund_order`, `create_promo_code` and
   `resend_receipt` with `anthropic/requiresUserInteraction`, so Claude Code prompts on every
-  call in every mode and no allow rule skips it.
+  call in every mode (and denies it in `dontAsk` or an unattended `-p` run); no allow rule
+  skips it.
 - **Hook** [`.claude/hooks/deskapi_guard.py`](.claude/hooks/deskapi_guard.py) (PreToolUse):
   denies the three write tools when nobody is asked (`dontAsk`, `bypassPermissions`) and
   asks otherwise, and appends one line per write-tool call to `.local/mcp-audit.log` (no

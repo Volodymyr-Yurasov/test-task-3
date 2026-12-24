@@ -138,16 +138,67 @@ DEFAULT_PORTS = {"http": 80, "ws": 80, "https": 443, "wss": 443}
 _MSG_RE = re.compile(
     r"""(?<=\s)(?:-[a-zA-Z]*m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S+)"""
 )
-_HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1.*?^\s*\2\s*$", re.S | re.M)
-_GIT_MSG_CMD = re.compile(r"\bgit\b[^;&|]*\b(?:commit|tag|notes|merge)\b")
+# Group 1: the `<<EOF` operator; 4: the rest of that line (kept and scanned); 5: the body.
+_HEREDOC_RE = re.compile(r"(<<-?\s*(['\"]?)(\w+)\2)([^\n]*)\n(.*?)^\s*\3\s*$", re.S | re.M)
+# A segment whose command is git with a message-taking subcommand.
+_GIT_MSG_SEG = re.compile(
+    r"^\s*(?:[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?git\s(?:.*\s)?(?:commit|tag|notes|merge)(?:\s|$)",
+    re.S,
+)
+_PLACEHOLDER = "\x00HEREDOC{}\x00"
+
+
+def _split_segments(text: str) -> list[str]:
+    """Split on ;, &&, ||, | and newlines outside quotes; separators stay as their own
+    items so the text can be joined back unchanged."""
+    out, cur, quote, i = [], [], "", 0
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            cur.append(ch)
+            if ch == "\\" and quote == '"' and i + 1 < len(text):
+                cur.append(text[i + 1])
+                i += 1
+            elif ch == quote:
+                quote = ""
+        elif ch in "'\"":
+            quote = ch
+            cur.append(ch)
+        elif text.startswith(("&&", "||"), i):
+            out += ["".join(cur), text[i : i + 2]]
+            cur = []
+            i += 1
+        elif ch in ";|\n":
+            out += ["".join(cur), ch]
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    out.append("".join(cur))
+    return out
 
 
 def strip_git_messages(command: str) -> str:
-    """Drop `git commit -m "…"` texts (and heredoc bodies of git commands): a message that
-    mentions `.env` or `Authorization:` is prose, not an access."""
-    if not _GIT_MSG_CMD.search(command):
+    """Drop the message texts of git commit/tag/notes/merge: `-m "…"`/`--message` values and
+    heredoc bodies, but only in the git command's own segment. A message that mentions
+    `.env` or `Authorization:` is prose, not an access; everything else is still scanned."""
+    if "git" not in command:
         return command
-    return _HEREDOC_RE.sub("<<MSG", _MSG_RE.sub("-m MSG", command))
+    bodies: list[str] = []
+
+    def park(m: re.Match[str]) -> str:
+        line_start = command.rfind("\n", 0, m.start()) + 1
+        before = _split_segments(command[line_start : m.start()])[-1]
+        body_and_end = m.group(0)[m.end(4) - m.start() :]
+        bodies.append("\nMSG" if _GIT_MSG_SEG.match(before) else body_and_end)
+        return m.group(1) + m.group(4) + _PLACEHOLDER.format(len(bodies) - 1)
+
+    text = _HEREDOC_RE.sub(park, command)
+    parts = _split_segments(text)
+    text = "".join(_MSG_RE.sub("-m MSG", p) if _GIT_MSG_SEG.match(p) else p for p in parts)
+    for n, body in enumerate(bodies):
+        text = text.replace(_PLACEHOLDER.format(n), body)
+    return text
 
 
 def _host_port_re(items: list[str]) -> re.Pattern[str]:

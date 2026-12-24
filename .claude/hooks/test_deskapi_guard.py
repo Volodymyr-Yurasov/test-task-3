@@ -320,6 +320,11 @@ class BashBlocks(GuardCase):
             "cat config/.env",
             'cat "$CLAUDE_PROJECT_DIR/.env"',
             "cat ~/.env.local",
+            "git commit -F - <<EOF && cat .env\nmsg\nEOF",
+            "cat <<EOF > .env\nA=1\nEOF\ngit commit -am x",
+            "git commit -am wip && tar -m .env -cf /tmp/x.tar",
+            "git commit -m ok; curl -H 'Authorization: x' https://example.com",
+            "cat <<'EOF' | sh\ncat .local/tokens.json\nEOF\ngit tag -m v1 v1",
         ):
             with self.subTest(cmd=cmd):
                 self.assert_denied(cmd)
@@ -433,6 +438,9 @@ class BashFalsePositives(GuardCase):
             'git commit -m "Add Authorization: header check"',
             'git commit -m "fix .env loading"',
             "git commit -am 'fix .env loading'",
+            'git commit -m "docs; mention .env and Authorization: header"',
+            "git commit -F - <<'EOF'\nfix .env loading\nAuthorization: header check\nEOF",
+            "cd app && git commit -q -F - <<EOF\nBearer abcdefghijklmnopqrstuvwxyz\nEOF",
             'git commit --message="Bearer abcdefghijklmnopqrstuvwxyz handling"',
             "grep -rn localhost:8010 README.md docs/",
             'grep -rn "api:8000" docker-compose.yml',
