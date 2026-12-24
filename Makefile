@@ -1,4 +1,4 @@
-.PHONY: env up down logs test test-skills check-money check-endpoints check-api api-snapshot lint fmt migrate shell create-user create-token revoke-token deactivate-user expire-reservations seed reseed
+.PHONY: env up down logs test test-skills test-hooks check-money check-endpoints check-api api-snapshot lint fmt migrate shell create-user create-token revoke-token deactivate-user expire-reservations seed reseed
 
 env:
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
@@ -18,6 +18,10 @@ test: env
 # Tests of the scripts shipped with .claude/skills (no database needed)
 test-skills: env
 	docker compose run --rm -T --no-deps api pytest -q -p no:cacheprovider .claude/skills
+
+# Tests of the Claude Code guard hook (.claude/hooks); host python3, stdlib only
+test-hooks:
+	python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
 
 # No float / unsafe rounding in money code (deskapi-money skill)
 check-money: env

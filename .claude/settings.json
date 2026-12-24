@@ -12,7 +12,50 @@
     "ask": [
       "mcp__deskapi__refund_order",
       "mcp__deskapi__create_promo_code",
-      "mcp__deskapi__resend_receipt"
+      "mcp__deskapi__resend_receipt",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(http *)",
+      "Bash(https *)",
+      "Bash(xh *)",
+      "Bash(nc *)"
+    ],
+    "deny": [
+      "Read(//**/.local/**)",
+      "Edit(//**/.local/**)",
+      "Read(//**/.env)",
+      "Edit(//**/.env)",
+      "Read(//**/.env.*)",
+      "Edit(//**/.env.*)",
+      "Read(/**/tokens*.json)",
+      "Edit(/**/tokens*.json)",
+      "Read(//**/mcp_tokens*)",
+      "Edit(//**/mcp_tokens*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^mcp__(plugin_.+_)?deskapi__(refund_order|create_promo_code|resend_receipt)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/deskapi_guard.py",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Read|Edit|Write|NotebookEdit|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/deskapi_guard.py",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }

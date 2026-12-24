@@ -115,6 +115,26 @@ tools are allowed once you trust the folder. Read the refund preview before you 
 confirm call. The security model and the tool list are in `../deskapi-mcp/docs/SECURITY.md`
 and `../deskapi-mcp/README.md`.
 
+### Guardrails
+
+The same settings file keeps the agent on the MCP server and away from secrets:
+
+- **Deny rules:** Claude's file tools cannot read or edit `.local/` (here and in
+  `../deskapi-mcp`), `.env` and `.env.*` (this also hides `.env.example` from them), or
+  `tokens*.json`.
+- **Ask rules:** `curl`, `wget`, `http`, `https`, `xh` and `nc` prompt first.
+- **Hook** [`.claude/hooks/deskapi_guard.py`](.claude/hooks/deskapi_guard.py) (PreToolUse):
+  denies the three write tools when nobody is asked (`dontAsk`, `bypassPermissions`) and
+  asks otherwise, and appends one line per write-tool call to `.local/mcp-audit.log` (no
+  tokens, no reason text). It blocks Bash commands that use `DESKAPI_TOKEN`, a `dk_` token,
+  an auth header or secret files, or call DeskAPI on `:8010` directly, and tells the agent to
+  use the deskapi MCP tools. `make test`, `pytest` and `git` are not affected.
+  Tests: `make test-hooks` (host `python3`, no Docker).
+
+These checks run in the client and match text, so they are easy to get around on purpose.
+DeskAPI's roles and limits are the boundary. Details and limits:
+`../deskapi-mcp/docs/SECURITY.md` §6.
+
 ## Security notes
 
 - No real secrets in the repo. `.env.example` holds local-dev placeholders, and `.env` and
