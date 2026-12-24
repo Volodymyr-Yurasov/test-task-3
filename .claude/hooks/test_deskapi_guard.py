@@ -24,7 +24,7 @@ GUARD = Path(__file__).with_name("deskapi_guard.py")
 # The write-tool matcher in settings.json; the hook's WRITE_TOOL_RE is the same with (?:...)
 # for the two optional groups.
 WRITE_MATCHER = (
-    r"^mcp__(plugin_.+_)?deskapi(-[A-Za-z0-9_-]+)?"
+    r"^mcp__(plugin_.+_)?deskapi([-_][A-Za-z0-9_-]+)?"
     r"__(refund_order|create_promo_code|resend_receipt)$"
 )
 
@@ -136,6 +136,8 @@ class McpWriteTools(GuardCase):
             "deskapi-http",
             "deskapi-http-manual",
             "deskapi-x_1",
+            "deskapi_http",
+            "deskapi_http_selftest",
             "plugin_kit_deskapi-http",
         ):
             for tool in ("refund_order", "create_promo_code", "resend_receipt"):
@@ -161,7 +163,7 @@ class McpWriteTools(GuardCase):
         hooks = settings["hooks"]["PreToolUse"]
         [write_hook] = [h for h in hooks if "refund_order" in h["matcher"]]
         self.assertEqual(write_hook["matcher"], WRITE_MATCHER)
-        hook_re = WRITE_MATCHER.replace("(plugin", "(?:plugin").replace("(-", "(?:-")
+        hook_re = WRITE_MATCHER.replace("(plugin", "(?:plugin").replace("([-_]", "(?:[-_]")
         source = GUARD.read_text()
         self.assertIn(hook_re.split("?__")[0] + "?", source)
         self.assertIn('r"__(refund_order|create_promo_code|resend_receipt)$"', source)

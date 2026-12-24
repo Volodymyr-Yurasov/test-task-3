@@ -126,22 +126,24 @@ The same settings file keeps the agent on the MCP server and away from secrets:
   write tools are named for the servers `deskapi`, `deskapi-http` (`make dev-http` in
   `../deskapi-mcp`) and `deskapi-http-manual` (its README's hand-made HTTP entry). No
   wildcard is used, because `mcp__deskapi-http__*` would also cover the read tools. The ask
-  rules do not cover a server registered under another name (a custom `MCP_DEV_NAME`). The
-  hook below still covers any `deskapi-<suffix>` name, and the server's
+  rules do not cover a server registered under another name (a custom `MCP_DEV_NAME`, which
+  `make dev-http` accepts only if it starts with `deskapi-` or `deskapi_`). The hook below
+  still covers any `deskapi-<suffix>` or `deskapi_<suffix>` name, and the server's
   `requiresUserInteraction` flag forces a prompt under any name.
 - **Write tools:** `deskapi-mcp` marks `refund_order`, `create_promo_code` and
   `resend_receipt` with `anthropic/requiresUserInteraction`, so Claude Code prompts on every
   call in every mode (and denies it in `dontAsk` or an unattended `-p` run); no allow rule
   skips it.
 - **Hook** [`.claude/hooks/deskapi_guard.py`](.claude/hooks/deskapi_guard.py) (PreToolUse):
-  matches the three write tools on `deskapi`, any `deskapi-<suffix>` server and plugin
-  copies; it denies them when nobody is asked (`dontAsk`, `bypassPermissions`) and
-  asks otherwise, and appends one line per write-tool call to `.local/mcp-audit.log` (no
-  tokens, no reason text). For Bash and Monitor it blocks `DESKAPI_TOKEN`, `dk_` tokens and
-  environment dumps, secret files, and, when a network client runs, auth headers and calls to
-  DeskAPI (`:8010`, `api:8000`, the `DESKAPI_URL` host); the reason points the agent to the
-  deskapi MCP tools. Ordinary `make test`, `pytest` and `git status`/`diff` are not
-  affected. Tests: `make test-hooks` (host `python3`, no Docker; also run in CI).
+  matches the three write tools on `deskapi`, any `deskapi-<suffix>` or `deskapi_<suffix>`
+  server and plugin copies. It denies them when nobody is asked (`dontAsk`,
+  `bypassPermissions`) and asks otherwise, and appends one line per write-tool call to
+  `.local/mcp-audit.log` (no tokens, no reason text). For Bash and Monitor it blocks
+  `DESKAPI_TOKEN`, `dk_` tokens and environment dumps, secret files, and, when a network
+  client runs, auth headers and calls to DeskAPI (`:8010`, `api:8000`, the `DESKAPI_URL`
+  host); the reason points the agent to the deskapi MCP tools. Ordinary `make test`,
+  `pytest` and `git status`/`diff` are not affected. Tests: `make test-hooks` (host
+  `python3`, no Docker; also run in CI).
 
 These checks run in the client and match text, so they are easy to get around on purpose.
 DeskAPI's roles and limits are the boundary. Details and limits:
