@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "deskapi": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--directory", "../deskapi-mcp", "deskapi-mcp"],
+      "env": {
+        "DESKAPI_URL": "${DESKAPI_URL:-http://127.0.0.1:8010}",
+        "DESKAPI_TOKEN": "${DESKAPI_TOKEN}"
+      }
+    }
+  }
+}

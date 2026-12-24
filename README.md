@@ -94,6 +94,26 @@ Conventions:
 CI (GitHub Actions) builds the same containers and runs lint, `alembic check`, the tests and a
 small seed on every push to `main` and on pull requests.
 
+## MCP server in Claude Code
+
+[`.mcp.json`](.mcp.json) adds the [`deskapi-mcp`](../deskapi-mcp/README.md) server in
+project scope. It runs over stdio with `uv run --directory ../deskapi-mcp deskapi-mcp`, so
+clone `deskapi-mcp` next to this repo. The file holds no secret: the token comes from your
+shell, and `DESKAPI_TOKEN` has no default.
+
+```bash
+make create-token EMAIL=<your staff e-mail> NAME=claude   # printed once; use a support or analyst user
+export DESKAPI_TOKEN=dk_...                              # DESKAPI_URL defaults to http://127.0.0.1:8010
+claude mcp get deskapi        # shows "Pending approval" until you approve it
+claude                        # approve the "deskapi" project server when asked; /mcp shows its status
+```
+
+[`.claude/settings.json`](.claude/settings.json) is committed. Claude Code asks before every
+`refund_order`, `create_promo_code` and `resend_receipt` call, and the read-only deskapi
+tools are allowed once you trust the folder. Read the refund preview before you approve the
+confirm call. The security model and the tool list are in `../deskapi-mcp/docs/SECURITY.md`
+and `../deskapi-mcp/README.md`.
+
 ## Security notes
 
 - No real secrets in the repo. `.env.example` holds local-dev placeholders, and `.env` and
