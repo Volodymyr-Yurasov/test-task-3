@@ -21,6 +21,13 @@ from pathlib import Path
 
 GUARD = Path(__file__).with_name("deskapi_guard.py")
 
+# The write-tool matcher in settings.json; the hook's WRITE_TOOL_RE is the same with (?:...)
+# for the two optional groups.
+WRITE_MATCHER = (
+    r"^mcp__(plugin_.+_)?deskapi(-[A-Za-z0-9_-]+)?"
+    r"__(refund_order|create_promo_code|resend_receipt)$"
+)
+
 FAKE_DK = "dk_" + "x" * 43
 FAKE_MCP = "mcp_" + "y" * 43
 FAKE_DESKAPI_ENV = "Z" * 12 + "-not-a-token"
@@ -122,6 +129,47 @@ class McpWriteTools(GuardCase):
     def test_plugin_namespaced_server_is_guarded_too(self):
         d, _ = self.decision(mcp("mcp__plugin_deskapi-kit_deskapi__refund_order", {"order_id": 3}))
         self.assertEqual(d, "ask")
+
+    def test_dash_suffixed_server_names_are_guarded(self):
+        # make dev-http registers deskapi-http; README's manual example uses deskapi-http-manual.
+        for server in (
+            "deskapi-http",
+            "deskapi-http-manual",
+            "deskapi-x_1",
+            "plugin_kit_deskapi-http",
+        ):
+            for tool in ("refund_order", "create_promo_code", "resend_receipt"):
+                with self.subTest(server=server, tool=tool):
+                    d, _ = self.decision(mcp(f"mcp__{server}__{tool}", {"order_id": 3}))
+                    self.assertEqual(d, "ask")
+        d, _ = self.decision(mcp("mcp__deskapi-http__refund_order", {"order_id": 3}, "dontAsk"))
+        self.assertEqual(d, "deny")
+
+    def test_similar_server_names_are_not_write_tools(self):
+        for tool in (
+            "mcp__deskapihttp__refund_order",
+            "mcp__mydeskapi__refund_order",
+            "mcp__deskapi-__refund_order",
+            "mcp__deskapi-http__get_order",
+        ):
+            with self.subTest(tool=tool):
+                d, _ = self.decision(mcp(tool, {"order_id": 1}))
+                self.assertIsNone(d)
+
+    def test_settings_matcher_and_ask_rules_cover_the_dev_names(self):
+        settings = json.loads((Path(__file__).parents[1] / "settings.json").read_text())
+        hooks = settings["hooks"]["PreToolUse"]
+        [write_hook] = [h for h in hooks if "refund_order" in h["matcher"]]
+        self.assertEqual(write_hook["matcher"], WRITE_MATCHER)
+        hook_re = WRITE_MATCHER.replace("(plugin", "(?:plugin").replace("(-", "(?:-")
+        source = GUARD.read_text()
+        self.assertIn(hook_re.split("?__")[0] + "?", source)
+        self.assertIn('r"__(refund_order|create_promo_code|resend_receipt)$"', source)
+        ask = settings["permissions"]["ask"]
+        for server in ("deskapi", "deskapi-http", "deskapi-http-manual"):
+            for tool in ("refund_order", "create_promo_code", "resend_receipt"):
+                self.assertIn(f"mcp__{server}__{tool}", ask)
+        self.assertFalse([r for r in ask if r.startswith("mcp__") and "*" in r])
 
     def test_read_tools_are_not_touched(self):
         for tool in ("mcp__deskapi__get_order", "mcp__deskapi__whoami", "mcp__other__refund"):

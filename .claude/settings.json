@@ -13,6 +13,12 @@
       "mcp__deskapi__refund_order",
       "mcp__deskapi__create_promo_code",
       "mcp__deskapi__resend_receipt",
+      "mcp__deskapi-http__refund_order",
+      "mcp__deskapi-http__create_promo_code",
+      "mcp__deskapi-http__resend_receipt",
+      "mcp__deskapi-http-manual__refund_order",
+      "mcp__deskapi-http-manual__create_promo_code",
+      "mcp__deskapi-http-manual__resend_receipt",
       "Bash(curl *)",
       "Bash(wget *)",
       "Bash(http *)",
@@ -44,7 +50,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "^mcp__(plugin_.+_)?deskapi__(refund_order|create_promo_code|resend_receipt)$",
+        "matcher": "^mcp__(plugin_.+_)?deskapi(-[A-Za-z0-9_-]+)?__(refund_order|create_promo_code|resend_receipt)$",
         "hooks": [
           {
             "type": "command",

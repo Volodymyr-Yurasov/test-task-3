@@ -49,7 +49,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 WRITE_TOOL_RE = re.compile(
-    r"^mcp__(?:plugin_.+_)?deskapi__(refund_order|create_promo_code|resend_receipt)$"
+    # deskapi, or deskapi-<suffix> (make dev-http's deskapi-http, README's deskapi-http-manual).
+    r"^mcp__(?:plugin_.+_)?deskapi(?:-[A-Za-z0-9_-]+)?"
+    r"__(refund_order|create_promo_code|resend_receipt)$"
 )
 # Modes from https://code.claude.com/docs/en/hooks#common-input-fields. Claude Code shows
 # an ask-rule prompt in these modes; in a `claude -p` run with nobody to answer, it denies.
