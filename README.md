@@ -119,17 +119,21 @@ and `../deskapi-mcp/README.md`.
 
 The same settings file keeps the agent on the MCP server and away from secrets:
 
-- **Deny rules:** Claude's file tools cannot read or edit `.local/` (here and in
-  `../deskapi-mcp`), `.env` and `.env.*` (this also hides `.env.example` from them), or
-  `tokens*.json`.
+- **Deny rules:** Claude's file tools cannot read or edit `.env` and `.env.*` at any depth
+  (`.env.example` stays readable through a `!.env.example` carve-out), `.local/` here and in
+  `../deskapi-mcp`, `../deskapi-mcp/.env*`, or `tokens*.json` and `mcp_tokens*` anywhere.
 - **Ask rules:** `curl`, `wget`, `http`, `https`, `xh` and `nc` prompt first.
+- **Write tools:** `deskapi-mcp` marks `refund_order`, `create_promo_code` and
+  `resend_receipt` with `anthropic/requiresUserInteraction`, so Claude Code prompts on every
+  call in every mode and no allow rule skips it.
 - **Hook** [`.claude/hooks/deskapi_guard.py`](.claude/hooks/deskapi_guard.py) (PreToolUse):
   denies the three write tools when nobody is asked (`dontAsk`, `bypassPermissions`) and
   asks otherwise, and appends one line per write-tool call to `.local/mcp-audit.log` (no
-  tokens, no reason text). It blocks Bash commands that use `DESKAPI_TOKEN`, a `dk_` token,
-  an auth header or secret files, or call DeskAPI on `:8010` directly, and tells the agent to
-  use the deskapi MCP tools. `make test`, `pytest` and `git` are not affected.
-  Tests: `make test-hooks` (host `python3`, no Docker).
+  tokens, no reason text). For Bash and Monitor it blocks `DESKAPI_TOKEN`, `dk_` tokens and
+  environment dumps, secret files, and, when a network client runs, auth headers and calls to
+  DeskAPI (`:8010`, `api:8000`, the `DESKAPI_URL` host); the reason points the agent to the
+  deskapi MCP tools. Ordinary `make test`, `pytest` and `git status`/`diff` are not
+  affected. Tests: `make test-hooks` (host `python3`, no Docker; also run in CI).
 
 These checks run in the client and match text, so they are easy to get around on purpose.
 DeskAPI's roles and limits are the boundary. Details and limits:

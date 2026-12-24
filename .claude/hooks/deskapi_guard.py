@@ -16,10 +16,14 @@ What it does:
    - otherwise "ask", so a person confirms each call, also for plugin-namespaced copies
      of the server that the settings ask rules do not name;
    - every call is appended to .local/mcp-audit.log (JSON lines, no reason text, no
-     tokens, no environment). If the line cannot be written, the call is denied.
-2. Bash: "deny" for commands that read tokens or env dumps, use auth headers, touch
-   .local/, .env or tokens*.json, or call DeskAPI over HTTP directly instead of through the
-   deskapi MCP server.
+     tokens, no environment; 0600, symlinks refused). If the line cannot be written, the
+     call is denied.
+2. Bash and Monitor: "deny" for commands that use DESKAPI_TOKEN, a dk_/mcp_ token or an env
+   dump, or touch .local/, .env (not .env.example) or tokens*.json. When a network client
+   runs (curl, wget, HTTPie, nc, httpx/requests, `docker … exec`, a Monitor WebSocket), also
+   for auth headers and for DeskAPI's address (127.0.0.1/localhost/host.docker.internal
+   :8010, api:8000, the DESKAPI_URL host). git commit/tag messages are not scanned for
+   paths or headers.
 3. Read/Edit/Write/NotebookEdit/Grep/Glob: "deny" for paths in .local/, .env files (not
    .env.example) and tokens*.json. Second layer behind the permissions.deny rules.
 
@@ -34,9 +38,11 @@ Env: DESKAPI_GUARD_AUDIT_LOG overrides the log path (tests); DESKAPI_URL adds a 
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import re
+import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -63,10 +69,13 @@ USE_MCP = (
 
 # --- Bash patterns -----------------------------------------------------------------------
 
-_B = r"(?:^|[\s'\"=:(<>|;&`,])"  # what may precede a path token
-_E = r"(?=$|[\s'\"|;&)<>`,])"  # what may follow it
+_B = r"(?:^|[\s'\"=:/(<>|;&`,])"  # what may precede a .env path (a "/" too: ../x/.env)
+_B_LOCAL = r"(?:^|[\s'\"=:(<>|;&`,])"  # .local after "/" is checked apart (~/.local is fine)
+_E = r"(?=$|[\s'\"|;&)<>`,])"  # what may follow a path
 
-BASH_SECRET_RULES: list[tuple[re.Pattern[str], str]] = [
+# Checked on the whole command: a token or its variable in a commit message is still a leak
+# (and "$DESKAPI_TOKEN" inside double quotes expands).
+BASH_TOKEN_RULES: list[tuple[re.Pattern[str], str]] = [
     (
         re.compile(
             r"\$\{?DESKAPI_TOKEN\b|\bDESKAPI_TOKEN=|\bprintenv\b[^|;&]*\bDESKAPI_TOKEN\b"
@@ -77,21 +86,21 @@ BASH_SECRET_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b(?:dk|mcp)_[A-Za-z0-9_-]{40,}"), "contains a dk_/mcp_ token"),
     (
         re.compile(
-            r"(?:^|[;&|(`]|&&|\|\|)\s*(?:env|printenv|export\s+-p|set|declare\s+-x)\s*(?=$|[|;&>)`])"
+            r"(?:^|[;&|(`]|&&|\|\|)\s*(?:env|printenv|export\s+-p|set|declare\s+-x)\s*"
+            r"(?=$|[|;&>)`])"
         ),
         "dumps the environment (it holds DESKAPI_TOKEN)",
     ),
-    (re.compile(r"\bauthorization\s*:", re.I), "sets an Authorization header"),
+]
+
+# Checked on the command without git commit/tag messages.
+BASH_PATH_RULES: list[tuple[re.Pattern[str], str]] = [
     (
-        re.compile(r"\bbearer\s+(?:\$|\"\$|dk_|mcp_|[A-Za-z0-9_.=-]{20,})", re.I),
-        "sends a Bearer token",
-    ),
-    (
-        re.compile(_B + r"(?:\./)?\.local(?:/|" + _E + ")"),
+        re.compile(_B_LOCAL + r"(?:\./)?\.local(?:/|" + _E + ")"),
         "touches .local/ (tokens, seed data, audit log)",
     ),
     (
-        re.compile(_B + r"(?:\./)?\.env(?:\.(?!example" + _E + r")[\w.-]+)?" + _E),
+        re.compile(_B + r"\.env(?:\.(?!example" + _E + r")[\w.-]+)?" + _E),
         "touches a .env file",
     ),
     (
@@ -100,11 +109,45 @@ BASH_SECRET_RULES: list[tuple[re.Pattern[str], str]] = [
     ),
 ]
 
+# Checked only when the command (without messages) runs a network client.
+BASH_NET_RULES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bauthorization\s*:", re.I), "sets an Authorization header"),
+    (
+        re.compile(r"\bbearer\s+(?:\$|\"\$|dk_|mcp_|[A-Za-z0-9_.=-]{20,})", re.I),
+        "sends a Bearer token",
+    ),
+]
+
 NET_CLIENT_RE = re.compile(
-    r"\b(?:curl|wget|https?|xh|nc|ncat|socat|telnet|httpx|requests|urllib|aiohttp|fetch|axios)\b"
+    r"(?<![\w.:-])(?:curl|wget|xh|nc|ncat|socat|telnet|websocat|httpie)(?![\w.-])"
+    r"|(?<![\w.:/-])https?(?=\s)"  # HTTPie: `http GET …`, not `http://`
+    r"|\b(?:httpx|requests|urllib|aiohttp|axios)\b|\bfetch\(|\bWebSocket\("
 )
-DEFAULT_BASES = ["127.0.0.1:8010", "localhost:8010", "0.0.0.0:8010", "[::1]:8010", "api:8000"]
+DOCKER_EXEC_RE = re.compile(r"\bdocker\b[^;&|]*\bexec\b")
+DEFAULT_BASES = [
+    "127.0.0.1:8010",
+    "localhost:8010",
+    "0.0.0.0:8010",
+    "[::1]:8010",
+    "host.docker.internal:8010",
+    "api:8000",
+]
 IN_CONTAINER_BASES = ["localhost:8000", "127.0.0.1:8000"]
+DEFAULT_PORTS = {"http": 80, "ws": 80, "https": 443, "wss": 443}
+
+_MSG_RE = re.compile(
+    r"""(?<=\s)(?:-[a-zA-Z]*m|--message)(?:=|\s+)(?:"(?:[^"\\]|\\.)*"|'[^']*'|\S+)"""
+)
+_HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)(\w+)\1.*?^\s*\2\s*$", re.S | re.M)
+_GIT_MSG_CMD = re.compile(r"\bgit\b[^;&|]*\b(?:commit|tag|notes|merge)\b")
+
+
+def strip_git_messages(command: str) -> str:
+    """Drop `git commit -m "…"` texts (and heredoc bodies of git commands): a message that
+    mentions `.env` or `Authorization:` is prose, not an access."""
+    if not _GIT_MSG_CMD.search(command):
+        return command
+    return _HEREDOC_RE.sub("<<MSG", _MSG_RE.sub("-m MSG", command))
 
 
 def _host_port_re(items: list[str]) -> re.Pattern[str]:
@@ -112,37 +155,57 @@ def _host_port_re(items: list[str]) -> re.Pattern[str]:
     return re.compile(r"(?<![\w.-])(?:" + alts + r")(?!\d)", re.I)
 
 
-def _bases() -> list[str]:
-    bases = list(DEFAULT_BASES)
+def _deskapi_url_targets() -> tuple[list[str], re.Pattern[str] | None]:
+    """host:port from DESKAPI_URL (port from the scheme when absent), and a bare-host pattern
+    when the URL had no explicit port (then `curl https://host/…` is DeskAPI too)."""
     url = os.environ.get("DESKAPI_URL", "").strip()
-    if url:
-        try:
-            parts = urlsplit(url if "//" in url else "//" + url)
-            if parts.hostname and parts.port:
-                host = f"[{parts.hostname}]" if ":" in parts.hostname else parts.hostname
-                bases.append(f"{host}:{parts.port}")
-        except ValueError:
-            pass
-    return bases
+    if not url:
+        return [], None
+    try:
+        parts = urlsplit(url if "//" in url else "//" + url)
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        return [], None
+    if not host:
+        return [], None
+    shown = f"[{host}]" if ":" in host else host
+    if port:
+        return [f"{shown}:{port}"], None
+    default = DEFAULT_PORTS.get(parts.scheme.lower())
+    bases = [f"{shown}:{default}"] if default else []
+    bare = re.compile(r"(?<![\w.-])" + re.escape(shown) + r"(?![\w-]|\.[\w-]|:\d)", re.I)
+    return bases, bare
 
 
 def check_bash(command: str, project_dir: str) -> str | None:
     """Return a reason to deny, or None."""
-    for rx, what in BASH_SECRET_RULES:
+    for rx, what in BASH_TOKEN_RULES:
         if rx.search(command):
             return f"Blocked by deskapi_guard: the command {what}. {USE_MCP}"
-    if project_dir and (project_dir.rstrip("/") + "/.local") in command:
+    scan = strip_git_messages(command)
+    for rx, what in BASH_PATH_RULES:
+        if rx.search(scan):
+            return f"Blocked by deskapi_guard: the command {what}. {USE_MCP}"
+    if project_dir and (project_dir.rstrip("/") + "/.local") in scan:
         return f"Blocked by deskapi_guard: the command touches .local/. {USE_MCP}"
     home = os.path.expanduser("~").rstrip("/")
-    for m in re.finditer(r"/\.local" + r"(?:/|" + _E + ")", command):
-        before = command[: m.start()]
-        if not before.endswith(("~", "$HOME", "${HOME}", home)):
+    for m in re.finditer(r"/\.local(?:/|" + _E + ")", scan):
+        if not scan[: m.start()].endswith(("~", "$HOME", "${HOME}", home)):
             return f"Blocked by deskapi_guard: the command touches a project .local/. {USE_MCP}"
+
+    docker_exec = bool(DOCKER_EXEC_RE.search(scan))
+    if not (NET_CLIENT_RE.search(scan) or docker_exec):
+        return None
+    for rx, what in BASH_NET_RULES:
+        if rx.search(scan):
+            return f"Blocked by deskapi_guard: the command {what}. {USE_MCP}"
+    extra, bare = _deskapi_url_targets()
     direct = (
-        _host_port_re(_bases()).search(command)
-        or re.search(r"\$\{?DESKAPI_URL\b", command)
-        or (NET_CLIENT_RE.search(command) and re.search(r"(?:^|\s):8010\b", command))
-        or ("docker" in command and _host_port_re(IN_CONTAINER_BASES).search(command))
+        _host_port_re(DEFAULT_BASES + extra).search(scan)
+        or (bare is not None and bare.search(scan))
+        or re.search(r"\$\{?DESKAPI_URL\b", scan)
+        or re.search(r"(?:^|\s):8010\b", scan)
+        or (docker_exec and _host_port_re(IN_CONTAINER_BASES).search(scan))
     )
     if direct:
         return (
@@ -150,6 +213,18 @@ def check_bash(command: str, project_dir: str) -> str | None:
             f"MCP server's limits, previews and audit. {USE_MCP}"
         )
     return None
+
+
+def check_monitor(ti: dict, project_dir: str) -> str | None:
+    """Monitor runs a shell command (same checks as Bash) or opens a WebSocket."""
+    cmd = ti.get("command")
+    if isinstance(cmd, str):
+        return check_bash(cmd, project_dir)
+    ws = ti.get("ws")
+    url = ws.get("url") if isinstance(ws, dict) else None
+    if isinstance(url, str):
+        return check_bash(f"websocat {url}", project_dir)
+    return "deskapi_guard: Monitor input has neither a command nor a ws.url."
 
 
 # --- File tools --------------------------------------------------------------------------
@@ -259,10 +334,26 @@ def audit_path(project_dir: str) -> Path:
 
 
 def write_audit(path: Path, record: dict) -> None:
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-    with os.fdopen(fd, "a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=True, sort_keys=True) + "\n")
+    """Append one line. Refuses a symlinked log or log directory (O_NOFOLLOW, lstat) and
+    resets the modes on every write, not only when the file is created."""
+    parent = path.parent
+    if parent.is_symlink():
+        raise OSError(errno.ELOOP, "the log directory is a symlink")
+    parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    st = os.lstat(parent)
+    if not stat.S_ISDIR(st.st_mode):
+        raise OSError(errno.ENOTDIR, "the log directory is not a directory")
+    if st.st_uid == os.getuid() and stat.S_IMODE(st.st_mode) != 0o700:
+        os.chmod(parent, 0o700)  # only a directory we own
+    flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC
+    fd = os.open(path, flags, 0o600)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise OSError(errno.EINVAL, "the log is not a regular file")
+        os.fchmod(fd, 0o600)
+        os.write(fd, (json.dumps(record, ensure_ascii=True, sort_keys=True) + "\n").encode())
+    finally:
+        os.close(fd)
 
 
 def check_mcp_write(tool: str, data: dict, project_dir: str) -> tuple[str, str]:
@@ -299,6 +390,7 @@ def check_mcp_write(tool: str, data: dict, project_dir: str) -> tuple[str, str]:
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),  # noqa: UP017
         "session_id": _short(data.get("session_id"), 80),
         "tool": tool,
+        "tool_name": _short(data.get("tool_name"), 128),
         "permission_mode": _short(mode, 32),
         "decision": decision,
         **audit_fields(tool, ti),
@@ -353,6 +445,12 @@ def main() -> int:
             emit("deny", "deskapi_guard: Bash input has no command string.")
             return 0
         reason = check_bash(cmd, project_dir)
+        if reason:
+            emit("deny", reason)
+        return 0
+
+    if tool == "Monitor":
+        reason = check_monitor(ti, project_dir) if isinstance(ti, dict) else "bad Monitor input"
         if reason:
             emit("deny", reason)
         return 0

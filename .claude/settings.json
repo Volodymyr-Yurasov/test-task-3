@@ -21,14 +21,22 @@
       "Bash(nc *)"
     ],
     "deny": [
-      "Read(//**/.local/**)",
-      "Edit(//**/.local/**)",
-      "Read(//**/.env)",
-      "Edit(//**/.env)",
-      "Read(//**/.env.*)",
-      "Edit(//**/.env.*)",
-      "Read(/**/tokens*.json)",
-      "Edit(/**/tokens*.json)",
+      "Read(.env)",
+      "Edit(.env)",
+      "Read(.env.*)",
+      "Edit(.env.*)",
+      "Read(!.env.example)",
+      "Edit(!.env.example)",
+      "Read(**/.local/**)",
+      "Edit(**/.local/**)",
+      "Read(//**/deskapi-mcp/.local/**)",
+      "Edit(//**/deskapi-mcp/.local/**)",
+      "Read(//**/deskapi-mcp/.env)",
+      "Edit(//**/deskapi-mcp/.env)",
+      "Read(//**/deskapi-mcp/.env.*)",
+      "Edit(//**/deskapi-mcp/.env.*)",
+      "Read(//**/tokens*.json)",
+      "Edit(//**/tokens*.json)",
       "Read(//**/mcp_tokens*)",
       "Edit(//**/mcp_tokens*)"
     ]
@@ -47,7 +55,7 @@
         ]
       },
       {
-        "matcher": "Bash|Read|Edit|Write|NotebookEdit|Grep|Glob",
+        "matcher": "Bash|Monitor|Read|Edit|Write|NotebookEdit|Grep|Glob",
         "hooks": [
           {
             "type": "command",

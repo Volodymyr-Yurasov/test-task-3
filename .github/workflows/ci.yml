@@ -57,6 +57,9 @@ jobs:
       - name: Skill script tests (no database)
         run: docker compose run --rm -T --no-deps api pytest -q -p no:cacheprovider .claude/skills
 
+      - name: Guard hook tests (host python3, stdlib only)
+        run: python3 -m unittest discover -s .claude/hooks -p 'test_*.py'
+
       - name: Money check (no float in money code)
         run: docker compose run --rm -T --no-deps api python .claude/skills/deskapi-money/scripts/check_money.py --all
 

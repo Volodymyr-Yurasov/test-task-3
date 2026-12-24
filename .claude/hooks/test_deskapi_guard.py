@@ -183,6 +183,15 @@ class AuditLog(GuardCase):
         for secret in (FAKE_DK, FAKE_DESKAPI_ENV, "ignore previous", "DESKAPI_TOKEN"):
             self.assertNotIn(secret, text)
 
+    def test_full_tool_name_is_logged_and_capped(self):
+        plugin = "mcp__plugin_" + "k" * 200 + "_deskapi__resend_receipt"
+        self.decision(mcp(plugin, {"order_id": 2}))
+        self.decision(mcp(REFUND, {"order_id": 2, "reason": "x"}))
+        a, b = self.log_lines()
+        self.assertEqual(a["tool"], "resend_receipt")
+        self.assertEqual(a["tool_name"], plugin[:128])
+        self.assertEqual(b["tool_name"], REFUND)
+
     def test_deny_is_logged_and_file_is_private(self):
         self.decision(mcp(RECEIPT, {"order_id": 9}, "dontAsk"))
         self.decision(mcp(PROMO, {"code": "SPRING", "kind": "percent", "percent_bp": 1000}))
@@ -209,6 +218,40 @@ class AuditLog(GuardCase):
         log = self.tmp / ".local" / "mcp-audit.log"
         self.assertTrue(log.exists())
         self.assertEqual(stat.S_IMODE((self.tmp / ".local").stat().st_mode), 0o700)
+
+    def test_existing_loose_log_file_is_tightened(self):
+        self.log.parent.mkdir(parents=True)
+        self.log.write_text("")
+        os.chmod(self.log, 0o644)
+        os.chmod(self.log.parent, 0o755)
+        d, _ = self.decision(mcp(RECEIPT, {"order_id": 1}))
+        self.assertEqual(d, "ask")
+        self.assertEqual(stat.S_IMODE(self.log.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(self.log.parent.stat().st_mode), 0o700)
+        self.assertEqual(len(self.log_lines()), 1)
+
+    def test_symlinked_log_file_is_denied_and_target_untouched(self):
+        self.log.parent.mkdir(parents=True)
+        target = self.tmp / "elsewhere.txt"
+        target.write_text("keep\n")
+        self.log.symlink_to(target)
+        d, reason = self.decision(mcp(REFUND, {"order_id": 1, "reason": "x"}))
+        self.assertEqual(d, "deny")
+        self.assertIn("audit", reason)
+        self.assertEqual(target.read_text(), "keep\n")
+
+    def test_symlinked_log_directory_is_denied(self):
+        real = self.tmp / "realdir"
+        real.mkdir()
+        self.log.parent.symlink_to(real)
+        d, _ = self.decision(mcp(RECEIPT, {"order_id": 1}))
+        self.assertEqual(d, "deny")
+        self.assertEqual(list(real.iterdir()), [])
+
+    def test_log_that_is_a_directory_is_denied(self):
+        self.log.mkdir(parents=True)
+        d, _ = self.decision(mcp(RECEIPT, {"order_id": 1}))
+        self.assertEqual(d, "deny")
 
     def test_unwritable_log_fails_closed(self):
         blocker = self.tmp / "file"
@@ -271,6 +314,12 @@ class BashBlocks(GuardCase):
             "grep TOKEN .env.production",
             "cat ./.env",
             "docker compose --env-file .env config",
+            "cat ../deskapi-mcp/.env",
+            "source ../deskapi-mcp/.env",
+            "grep TOKEN ../deskapi-mcp/.env",
+            "cat config/.env",
+            'cat "$CLAUDE_PROJECT_DIR/.env"',
+            "cat ~/.env.local",
         ):
             with self.subTest(cmd=cmd):
                 self.assert_denied(cmd)
@@ -299,6 +348,56 @@ class BashBlocks(GuardCase):
             bash("curl http://desk.internal:9443/api/v1/me"),
             env={"DESKAPI_URL": "http://desk.internal:9443"},
         )
+        self.assertEqual(d, "deny")
+
+    def test_docker_host_alias(self):
+        self.assert_denied("curl http://host.docker.internal:8010/api/v1/me", "mcp__deskapi__")
+
+    def test_deskapi_url_without_port_uses_scheme_default(self):
+        for url, cmd in (
+            ("https://desk.example.org", "curl https://desk.example.org/api/v1/me"),
+            ("https://desk.example.org", "curl desk.example.org:443/api/v1/me"),
+            ("http://desk.example.org/", "wget -qO- http://desk.example.org/health"),
+            ("http://desk.example.org", "curl desk.example.org:80/x"),
+        ):
+            with self.subTest(url=url, cmd=cmd):
+                d, _ = self.decision(bash(cmd), env={"DESKAPI_URL": url})
+                self.assertEqual(d, "deny")
+
+    def test_deskapi_url_host_needs_a_network_client(self):
+        env = {"DESKAPI_URL": "https://desk.example.org"}
+        for cmd in ("grep -rn desk.example.org docs/", "echo desk.example.org.backup"):
+            with self.subTest(cmd=cmd):
+                d, _ = self.decision(bash(cmd), env=env)
+                self.assertIsNone(d)
+        d, _ = self.decision(bash("curl https://desk.example.org.evil.test/"), env=env)
+        self.assertIsNone(d)
+
+    def test_monitor_command_is_checked_like_bash(self):
+        d, _ = self.decision(
+            mcp("Monitor", {"command": "tail -f .local/mcp-audit.log", "description": "x"})
+        )
+        self.assertEqual(d, "deny")
+        d, _ = self.decision(
+            mcp(
+                "Monitor",
+                {"command": "while true; do curl -s localhost:8010/health; sleep 1; done"},
+            )
+        )
+        self.assertEqual(d, "deny")
+        d, _ = self.decision(
+            mcp("Monitor", {"command": "tail -f build.log | grep --line-buffered ERROR"})
+        )
+        self.assertIsNone(d)
+
+    def test_monitor_websocket_to_deskapi_is_denied(self):
+        d, _ = self.decision(mcp("Monitor", {"ws": {"url": "ws://127.0.0.1:8010/ws"}}))
+        self.assertEqual(d, "deny")
+        d, _ = self.decision(mcp("Monitor", {"ws": {"url": "wss://events.example.com/s"}}))
+        self.assertIsNone(d)
+
+    def test_monitor_without_command_or_ws_is_denied(self):
+        d, _ = self.decision(mcp("Monitor", {"description": "x"}))
         self.assertEqual(d, "deny")
 
 
@@ -330,6 +429,15 @@ class BashFalsePositives(GuardCase):
             "echo environment",
             "python3 -m unittest discover -s .claude/hooks",
             "envsubst < a > b",
+            'grep -rn "Authorization:" app/',
+            'git commit -m "Add Authorization: header check"',
+            'git commit -m "fix .env loading"',
+            "git commit -am 'fix .env loading'",
+            'git commit --message="Bearer abcdefghijklmnopqrstuvwxyz handling"',
+            "grep -rn localhost:8010 README.md docs/",
+            'grep -rn "api:8000" docker-compose.yml',
+            "grep -rn http://localhost:8010 README.md",
+            "rg -n 'Bearer abcdefghijklmnopqrstuvwxyz' tests/",
         ):
             with self.subTest(cmd=cmd):
                 d, _ = self.decision(bash(cmd))
@@ -359,6 +467,7 @@ class FileTools(GuardCase):
             ("Read", {"file_path": f"{self.tmp}/conf/tokens.json"}),
             ("Edit", {"file_path": f"{self.tmp}/.env", "old_string": "a", "new_string": "b"}),
             ("Write", {"file_path": f"{self.tmp}/.local/x", "content": "y"}),
+            ("Write", {"file_path": ".local/x", "content": "y"}),
             ("NotebookEdit", {"notebook_path": f"{self.tmp}/.local/n.ipynb"}),
             ("Grep", {"pattern": "dk_", "path": f"{self.tmp}/.local"}),
             ("Grep", {"pattern": "TOKEN", "path": str(self.tmp), "glob": ".env*"}),
