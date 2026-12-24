@@ -99,7 +99,8 @@ small seed on every push to `main` and on pull requests.
 [`.mcp.json`](.mcp.json) adds the [`deskapi-mcp`](../deskapi-mcp/README.md) server in
 project scope. It runs over stdio with `uv run --directory ../deskapi-mcp deskapi-mcp`, so
 clone `deskapi-mcp` next to this repo. The file holds no secret: the token comes from your
-shell, and `DESKAPI_TOKEN` has no default.
+shell, and `DESKAPI_TOKEN` has no default. Start `claude` from this repo's root folder:
+`.mcp.json` uses the relative `--directory ../deskapi-mcp`, which resolves from there.
 
 ```bash
 make create-token EMAIL=<your staff e-mail> NAME=claude   # printed once; use a support or analyst user
